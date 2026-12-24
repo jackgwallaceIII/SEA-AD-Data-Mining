@@ -18,6 +18,7 @@
     --sev-high:  #dc3c3d;
     --sev-med:   #fbb315;
     --sev-low:   #9c9c9c;
+    --sev-fixed: #0aac23;
     /* ordinal blue ramp — validated: monotone L, step gaps, light end 2.06:1 */
     --heat-1:    #84b9f3;
     --heat-2:    #338ced;
@@ -73,6 +74,7 @@
   .g-high { background: var(--sev-high); }
   .g-med  { background: var(--sev-med); }
   .g-low  { background: var(--surface-1); border: 0.8pt solid var(--sev-low); }
+  .g-fix  { background: var(--sev-fixed); }
 
   .matrix { display: flex; flex-wrap: wrap; gap: 1mm; }
   .cell { width: 5mm; height: 4.8mm; border-radius: 0.9mm; display: flex;
@@ -82,6 +84,7 @@
   .cell.med  { background: var(--sev-med); color: var(--text-1); }
   .cell.low  { background: var(--surface-1); border: 0.7pt solid var(--sev-low);
                color: var(--text-2); }
+  .cell.fixed { background: var(--sev-fixed); color: var(--text-1); }
 
   /* ---------- Fig 2 ---------- */
   table.heat { width: 100%; border-collapse: collapse; }
@@ -155,22 +158,23 @@
   <div class="head">
     <div>
       <h1>SEA-AD-Data-Mining — code audit</h1>
-      <div class="sub">19 reproduced defects across the catalog tool, the structure inspector and the RNA-seq pipeline — what a user will actually hit.</div>
+      <div class="sub">19 reproduced defects across the catalog tool, the structure inspector and the RNA-seq pipeline. The HIGH one is now fixed.</div>
     </div>
     <div class="meta">
-      <b>jackgwallaceIII/SEA-AD-Data-Mining</b> @ <code>0bb8315</code> &middot; 24 Dec 2026<br>
+      <b>jackgwallaceIII/SEA-AD-Data-Mining</b> &middot; 24 Dec 2026<br>
+      audited at <code>0bb8315</code> &middot; A1 fixed in <code>ef26f36</code><br>
       13,202 lines &middot; 20 scripts &middot; 18 test files &middot; 45,711 catalog units<br>
-      6 read passes + live run: every CLI command, synthetic fixtures,<br>a real S3 fetch and tamper test, a simulated release-pin drift
+      6 read passes + a live run: every CLI command, a real S3 fetch and tamper test
     </div>
   </div>
 
   <!-- ===================== KPIs ===================== -->
   <div class="kpis">
     <div class="kpi"><div class="n">19</div><div class="l">defects reproduced<br>none inferred from reading alone</div></div>
-    <div class="kpi hi"><div class="n">1</div><div class="l">HIGH — a donor ID can reach a<br>report that promises never to show one</div></div>
+    <div class="kpi ok"><div class="n">1</div><div class="l">HIGH — a donor ID could reach a report<br>that forbids them. Now <b>FIXED</b>.</div></div>
     <div class="kpi"><div class="n">7</div><div class="l">MEDIUM — wrong numbers,<br>bypassed guards, raw tracebacks</div></div>
     <div class="kpi"><div class="n">11</div><div class="l">LOW — silent crashes,<br>drift, corrupted output</div></div>
-    <div class="kpi ok"><div class="n">419</div><div class="l">tests pass, <code>OK (skipped=19)</code><br>— and all 19 slip past them</div></div>
+    <div class="kpi"><div class="n">423</div><div class="l">tests pass, <code>OK (skipped=19)</code><br>— 419 at audit; all 19 slip past them</div></div>
   </div>
 
   <!-- ===================== MID ===================== -->
@@ -182,12 +186,12 @@
       <div>
         <h2>Fig 1 &middot; Every defect <span>one tile = one defect</span></h2>
         <div class="legend">
-          <i><span class="glyph g-high"></span> HIGH &times;1</i>
+          <i><span class="glyph g-fix"></span> HIGH, FIXED &times;1</i>
           <i><span class="glyph g-med"></span> MEDIUM &times;7</i>
           <i><span class="glyph g-low"></span> LOW &times;11</i>
         </div>
         <div class="matrix">
-          <div class="cell high">A1</div>
+          <div class="cell fixed">A1</div>
           <div class="cell med">A2</div><div class="cell med">A3</div><div class="cell med">A4</div>
           <div class="cell med">A5</div><div class="cell med">A6</div><div class="cell med">A7</div>
           <div class="cell med">A8</div>
@@ -212,7 +216,7 @@
           <tr><td class="mod">index.py</td><td><div class="blocks">
             <span class="blk h2"></span><span class="blk h2"></span><span class="cnt">2</span></div></td></tr>
           <tr><td class="mod">xlsx.py</td><td><div class="blocks">
-            <span class="blk h1"></span><span class="cnt">1 &mdash; the HIGH one</span></div></td></tr>
+            <span class="blk h1"></span><span class="cnt">1 &mdash; the HIGH one, fixed</span></div></td></tr>
           <tr><td class="mod">plan.py &middot; step3 &middot; regions</td><td><div class="blocks">
             <span class="blk h1"></span><span class="blk h1"></span><span class="blk h1"></span><span class="cnt">1 each</span></div></td></tr>
           <tr><td class="mod">start.py &middot; descriptors.py</td><td><div class="blocks">
@@ -225,9 +229,9 @@
       <div>
         <h2>Fig 3 &middot; The five promises in the README</h2>
         <table class="prom">
-          <tr><td class="verdict v-break">&#10007; BREAKS</td>
+          <tr><td class="verdict v-holds">&#10003; NOW HOLDS</td>
             <td>“Reports show structure, not contents — donor IDs never shown”
-              <div class="pnote">A1: in an Excel report, a donor ID is printed as a column <i>name</i>.</div></td></tr>
+              <div class="pnote">Broke at <code>0bb8315</code> (A1: a donor ID printed as a column <i>name</i>). Fixed in <code>ef26f36</code>.</div></td></tr>
           <tr><td class="verdict v-part">&#9888; PARTIAL</td>
             <td>“Nothing downloads without a preview and your yes”
               <div class="pnote">Holds for <code>index.py get</code>; <code>step0b_fetch.py</code> defaults <code>--confirm-gb 1.0</code>, so under 1&nbsp;GB fetches unasked (L8).</div></td></tr>
@@ -253,10 +257,10 @@
         <thead><tr><th>ID</th><th>Where</th><th>What breaks, and when</th><th>Fix</th></tr></thead>
         <tbody>
           <tr>
-            <td class="id"><span class="glyph g-high"></span>A1<span class="sevword">High</span></td>
+            <td class="id"><span class="glyph g-fix"></span>A1<span class="sevword">High<br>Fixed</span></td>
             <td class="where">xlsx.py<br>read_sheet()</td>
-            <td><b>A donor ID is printed as a column name.</b> The header is guessed as “the first row filling &ge;80% of the widest of the first 10 rows”. When the real header has over 20% blank cells — an unnamed index or spacer column, both common in the SEA-AD website workbooks — it is skipped and the <i>first data row</i> becomes the column names, verbatim. <em>Reproduced: a header reading</em> <code>H20.33.001 | Female | Braak III</code><em> — beside a note that that column’s values are withheld for looking like donor IDs. Header text never passes through the withholding rules; all four xlsx tests use full headers.</em></td>
-            <td class="fix">Put header strings through the same ID / free-text rules used on values. Require the chosen row to be mostly text and distinct from the rows beneath it, and report the confidence. Add a planted-secret test for a sparse header.</td>
+            <td><b>A donor ID was printed as a column name.</b> The header was guessed as “the first row filling &ge;80% of the widest of the first 10 rows” — but the widest row is a <i>data</i> row, so a header with over 20% blank cells (an unnamed index or spacer, both common in the SEA-AD workbooks) lost to the row beneath it. <em>Reproduced: a header reading</em> <code>H20.33.001 | Female | Braak III</code><em>, beside a note that that column’s values were withheld for looking like donor IDs; the sheet reported 7 rows, not 8. All four xlsx tests used full headers.</em></td>
+            <td class="fix"><b>Fixed in <code>ef26f36</code>.</b> The 80% rule now measures against the fullest <i>candidate</i> header — text-only, no ID-shaped cells — not the fullest row. Separately, an ID- or barcode-shaped header cell becomes <code>(column N)</code>. +4 tests.</td>
           </tr>
           <tr>
             <td class="id"><span class="glyph g-med"></span>A2<span class="sevword">Medium</span></td>
@@ -328,7 +332,7 @@
     <div class="verify">
       <h3>Verified working — run, not assumed</h3>
       <ul>
-        <li>419 tests pass, <code>OK (skipped=19)</code>, ~1 s</li>
+        <li>423 tests pass, <code>OK (skipped=19)</code>, ~1 s (419 at audit time, +4 for A1)</li>
         <li>Catalog exact: unit sums equal summary totals to the byte</li>
         <li><code>reclassify</code> idempotent on all 3 buckets (0 relabelled)</li>
         <li>Live fetch → md5 ETag match → SHA-256 ledger entry</li>
@@ -343,7 +347,7 @@
   </div>
 
   <div class="foot">
-    <span>The exact command that reproduces each defect: <code>audit/reproduce.md</code>. No source file was modified.</span>
+    <span>The command that reproduces each defect, and what the A1 fix changed: <code>audit/reproduce.md</code>. A1 aside, no source file was modified.</span>
     <span>Severity = user impact. HIGH breaks a stated guarantee &middot; MEDIUM yields wrong output or bypasses a guard &middot; LOW degrades the experience.</span>
   </div>
 
