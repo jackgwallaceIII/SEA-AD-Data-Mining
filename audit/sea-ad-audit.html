@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SEA-AD-Data-Mining — audit</title>
+<style>
+  @page { size: A4 landscape; margin: 7mm 8mm; }
+
+  :root {
+    --surface-1: #ffffff;
+    --surface-2: #f7f7f7;
+    --rule:      #e4e4e4;
+    --rule-2:    #cfcfcf;
+    --text-1:    #191919;
+    --text-2:    #5a5a5a;
+    --text-3:    #8a8a8a;
+    /* status encoding — fixed palette, always paired with a glyph + spelled-out label */
+    --sev-high:  #dc3c3d;
+    --sev-med:   #fbb315;
+    --sev-low:   #9c9c9c;
+    /* ordinal blue ramp — validated: monotone L, step gaps, light end 2.06:1 */
+    --heat-1:    #84b9f3;
+    --heat-2:    #338ced;
+    --heat-3:    #1b64be;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 7.4pt; line-height: 1.28;
+    color: var(--text-1); background: var(--surface-1);
+    -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page { width: 281mm; height: 196mm; display: flex; flex-direction: column; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.93em; }
+
+  /* ---------- header ---------- */
+  .head { display: flex; align-items: flex-end; justify-content: space-between;
+          border-bottom: 1.5pt solid var(--text-1); padding-bottom: 1.8mm; }
+  .head h1 { font-size: 14.2pt; margin: 0; letter-spacing: -0.014em; font-weight: 700; }
+  .head .sub { font-size: 8pt; color: var(--text-2); margin-top: 0.7mm; }
+  .head .meta { text-align: right; font-size: 6.8pt; color: var(--text-2); line-height: 1.42; }
+  .head .meta b { color: var(--text-1); font-weight: 600; }
+
+  /* ---------- KPI row ---------- */
+  .kpis { display: flex; gap: 1.6mm; margin: 1.7mm 0; }
+  .kpi { flex: 1; border: 0.6pt solid var(--rule); border-radius: 1.2mm;
+         padding: 1.4mm 1.8mm; background: var(--surface-2); display: flex;
+         align-items: baseline; gap: 1.8mm; }
+  .kpi .n { font-size: 14pt; font-weight: 700; letter-spacing: -0.025em; }
+  .kpi .l { font-size: 6.6pt; color: var(--text-2); line-height: 1.26; }
+  .kpi.hi { background: #fdeced; border-color: #f3b9ba; }
+  .kpi.ok { background: #eafaec; border-color: #b5e7bd; }
+
+  h2 { font-size: 7.8pt; margin: 0 0 1.2mm; text-transform: uppercase;
+       letter-spacing: 0.07em; font-weight: 700;
+       border-bottom: 0.6pt solid var(--rule-2); padding-bottom: 0.6mm; }
+  h2 span { text-transform: none; letter-spacing: 0; font-weight: 400;
+            color: var(--text-3); font-size: 6.6pt; }
+
+  /* ---------- mid grid ---------- */
+  .mid { display: flex; gap: 2.6mm; }
+  .col-l { width: 85mm; display: flex; flex-direction: column; gap: 1.5mm; }
+  .col-r { flex: 1; min-width: 0; }
+
+  /* ---------- Fig 1 ---------- */
+  .legend { display: flex; gap: 3mm; font-size: 6.7pt; color: var(--text-2);
+            margin-bottom: 0.9mm; }
+  .legend i { font-style: normal; display: inline-flex; align-items: center; gap: 0.9mm; }
+  .glyph { width: 2.3mm; height: 2.3mm; border-radius: 50%; display: inline-block; }
+  .g-high { background: var(--sev-high); }
+  .g-med  { background: var(--sev-med); }
+  .g-low  { background: var(--surface-1); border: 0.8pt solid var(--sev-low); }
+
+  .matrix { display: flex; flex-wrap: wrap; gap: 1mm; }
+  .cell { width: 5mm; height: 4.8mm; border-radius: 0.9mm; display: flex;
+          align-items: center; justify-content: center;
+          font-size: 5.2pt; font-weight: 700; color: #ffffff; }
+  .cell.high { background: var(--sev-high); }
+  .cell.med  { background: var(--sev-med); color: var(--text-1); }
+  .cell.low  { background: var(--surface-1); border: 0.7pt solid var(--sev-low);
+               color: var(--text-2); }
+
+  /* ---------- Fig 2 ---------- */
+  table.heat { width: 100%; border-collapse: collapse; }
+  table.heat td { padding: 0.18mm 0; vertical-align: middle; }
+  table.heat td.mod { width: 34mm; font-family: "SF Mono", Menlo, Consolas, monospace;
+                      font-size: 6.3pt; white-space: nowrap; }
+  .blocks { display: flex; gap: 0.7mm; align-items: center; }
+  .blk { width: 3.1mm; height: 2.6mm; border-radius: 0.5mm; }
+  .blk.h1 { background: var(--heat-1); }
+  .blk.h2 { background: var(--heat-2); }
+  .blk.h3 { background: var(--heat-3); }
+  .blocks .cnt { font-size: 6.2pt; color: var(--text-2); margin-left: 0.7mm; }
+  .clean { margin-top: 0.9mm; padding: 1mm 1.4mm; background: #eafaec;
+           border: 0.6pt solid #b5e7bd; border-radius: 1mm; font-size: 6.4pt; }
+  .clean code { font-size: 5.9pt; color: var(--text-2); }
+
+  /* ---------- Fig 3 ---------- */
+  table.prom { width: 100%; border-collapse: collapse; }
+  table.prom td { padding: 0.46mm 0.5mm; border-bottom: 0.5pt solid var(--rule);
+                  vertical-align: top; font-size: 6.7pt; }
+  table.prom tr:last-child td { border-bottom: none; }
+  td.verdict { width: 15.5mm; white-space: nowrap; font-weight: 700; font-size: 6.2pt; }
+  .v-holds { color: #067d19; }
+  .v-part  { color: #8f6400; }
+  .v-break { color: var(--sev-high); }
+  .pnote { color: var(--text-2); font-size: 6.1pt; line-height: 1.22; }
+
+  /* ---------- findings table ---------- */
+  table.f { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.f th { text-align: left; font-size: 6.1pt; text-transform: uppercase;
+               letter-spacing: 0.05em; color: var(--text-3); font-weight: 700;
+               padding: 0 1mm 0.6mm 0; border-bottom: 0.7pt solid var(--rule-2); }
+  table.f td { padding: 0.6mm 1mm 0.6mm 0; border-bottom: 0.5pt solid var(--rule);
+               vertical-align: top; font-size: 6.7pt; }
+  table.f td.id { font-weight: 700; font-size: 6.6pt; white-space: nowrap; }
+  table.f td.id .glyph { margin-right: 0.6mm; vertical-align: -0.2mm; }
+  table.f td.where { font-family: "SF Mono", Menlo, Consolas, monospace;
+                     font-size: 5.9pt; color: var(--text-2); overflow-wrap: break-word; }
+  table.f td.fix { color: var(--text-2); font-size: 6.35pt; }
+  table.f em { font-style: normal; color: var(--text-2); }
+  .sevword { font-size: 5.6pt; font-weight: 700; letter-spacing: 0.04em;
+             text-transform: uppercase; display: block; color: var(--text-2); }
+
+  /* ---------- bottom band ---------- */
+  .band { display: flex; gap: 2.6mm; margin-top: 1.5mm; }
+  .lows { flex: 1; min-width: 0; font-size: 6.25pt; color: var(--text-2);
+          line-height: 1.3; }
+  .lows .cols { column-count: 3; column-gap: 3.2mm; margin-top: 0.9mm; }
+  .lows b { color: var(--text-1); font-weight: 700; }
+  .lows code { font-size: 5.9pt; }
+  .verify { width: 86mm; border: 0.6pt solid #b5e7bd; background: #eafaec;
+            border-radius: 1.2mm; padding: 1.4mm 1.8mm; }
+  .verify h3 { font-size: 6.7pt; margin: 0 0 0.6mm; text-transform: uppercase;
+               letter-spacing: 0.06em; font-weight: 700; }
+  .verify ul { margin: 0; padding: 0; list-style: none;
+               column-count: 2; column-gap: 2.6mm; font-size: 5.95pt; line-height: 1.2; }
+  .verify li { margin: 0 0 0.18mm; padding-left: 2.6mm; text-indent: -2.6mm;
+               break-inside: avoid; color: var(--text-1); }
+  .verify li::before { content: "\2713"; color: #067d19; font-weight: 700;
+                       margin-right: 0.9mm; }
+
+  .foot { margin-top: 1.1mm; padding-top: 0.9mm; border-top: 0.6pt solid var(--rule-2);
+          font-size: 6pt; color: var(--text-3); display: flex;
+          justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ===================== HEADER ===================== -->
+  <div class="head">
+    <div>
+      <h1>SEA-AD-Data-Mining — code audit</h1>
+      <div class="sub">19 reproduced defects across the catalog tool, the structure inspector and the RNA-seq pipeline — what a user will actually hit.</div>
+    </div>
+    <div class="meta">
+      <b>jackgwallaceIII/SEA-AD-Data-Mining</b> @ <code>0bb8315</code> &middot; 24 Dec 2026<br>
+      13,202 lines &middot; 20 scripts &middot; 18 test files &middot; 45,711 catalog units<br>
+      6 read passes + live run: every CLI command, synthetic fixtures,<br>a real S3 fetch and tamper test, a simulated release-pin drift
+    </div>
+  </div>
+
+  <!-- ===================== KPIs ===================== -->
+  <div class="kpis">
+    <div class="kpi"><div class="n">19</div><div class="l">defects reproduced<br>none inferred from reading alone</div></div>
+    <div class="kpi hi"><div class="n">1</div><div class="l">HIGH — a donor ID can reach a<br>report that promises never to show one</div></div>
+    <div class="kpi"><div class="n">7</div><div class="l">MEDIUM — wrong numbers,<br>bypassed guards, raw tracebacks</div></div>
+    <div class="kpi"><div class="n">11</div><div class="l">LOW — silent crashes,<br>drift, corrupted output</div></div>
+    <div class="kpi ok"><div class="n">419</div><div class="l">tests pass, <code>OK (skipped=19)</code><br>— and all 19 slip past them</div></div>
+  </div>
+
+  <!-- ===================== MID ===================== -->
+  <div class="mid">
+
+    <!-- ---------- LEFT ---------- -->
+    <div class="col-l">
+
+      <div>
+        <h2>Fig 1 &middot; Every defect <span>one tile = one defect</span></h2>
+        <div class="legend">
+          <i><span class="glyph g-high"></span> HIGH &times;1</i>
+          <i><span class="glyph g-med"></span> MEDIUM &times;7</i>
+          <i><span class="glyph g-low"></span> LOW &times;11</i>
+        </div>
+        <div class="matrix">
+          <div class="cell high">A1</div>
+          <div class="cell med">A2</div><div class="cell med">A3</div><div class="cell med">A4</div>
+          <div class="cell med">A5</div><div class="cell med">A6</div><div class="cell med">A7</div>
+          <div class="cell med">A8</div>
+          <div class="cell low">L1</div><div class="cell low">L2</div><div class="cell low">L3</div>
+          <div class="cell low">L4</div><div class="cell low">L5</div><div class="cell low">L6</div>
+          <div class="cell low">L7</div><div class="cell low">L8</div><div class="cell low">L9</div>
+          <div class="cell low">L10</div><div class="cell low">L11</div>
+        </div>
+      </div>
+
+      <div>
+        <h2>Fig 2 &middot; Where they cluster <span>defects per module</span></h2>
+        <table class="heat">
+          <tr><td class="mod">inspect_data.py</td><td><div class="blocks">
+            <span class="blk h3"></span><span class="blk h3"></span><span class="blk h3"></span><span class="blk h3"></span><span class="cnt">4</span></div></td></tr>
+          <tr><td class="mod">seaad.py + step0b_fetch.py</td><td><div class="blocks">
+            <span class="blk h2"></span><span class="blk h2"></span><span class="blk h2"></span><span class="cnt">3</span></div></td></tr>
+          <tr><td class="mod">step2_qc_metrics.py</td><td><div class="blocks">
+            <span class="blk h2"></span><span class="blk h2"></span><span class="cnt">2</span></div></td></tr>
+          <tr><td class="mod">external.py</td><td><div class="blocks">
+            <span class="blk h2"></span><span class="blk h2"></span><span class="cnt">2</span></div></td></tr>
+          <tr><td class="mod">index.py</td><td><div class="blocks">
+            <span class="blk h2"></span><span class="blk h2"></span><span class="cnt">2</span></div></td></tr>
+          <tr><td class="mod">xlsx.py</td><td><div class="blocks">
+            <span class="blk h1"></span><span class="cnt">1 &mdash; the HIGH one</span></div></td></tr>
+          <tr><td class="mod">plan.py &middot; step3 &middot; regions</td><td><div class="blocks">
+            <span class="blk h1"></span><span class="blk h1"></span><span class="blk h1"></span><span class="cnt">1 each</span></div></td></tr>
+          <tr><td class="mod">start.py &middot; descriptors.py</td><td><div class="blocks">
+            <span class="blk h1"></span><span class="blk h1"></span><span class="cnt">1 each</span></div></td></tr>
+        </table>
+        <div class="clean"><b>10 of 20 modules came back clean</b> — every module that moves bytes among them:
+          <code>download · sources · pathrules · browse · issues · report · images · stores · step0/1</code></div>
+      </div>
+
+      <div>
+        <h2>Fig 3 &middot; The five promises in the README</h2>
+        <table class="prom">
+          <tr><td class="verdict v-break">&#10007; BREAKS</td>
+            <td>“Reports show structure, not contents — donor IDs never shown”
+              <div class="pnote">A1: in an Excel report, a donor ID is printed as a column <i>name</i>.</div></td></tr>
+          <tr><td class="verdict v-part">&#9888; PARTIAL</td>
+            <td>“Nothing downloads without a preview and your yes”
+              <div class="pnote">Holds for <code>index.py get</code>; <code>step0b_fetch.py</code> defaults <code>--confirm-gb 1.0</code>, so under 1&nbsp;GB fetches unasked (L8).</div></td></tr>
+          <tr><td class="verdict v-holds">&#10003; HOLDS</td>
+            <td>“Every download is verified”
+              <div class="pnote">Live: ETag match, SHA-256 ledger, truncation caught, stale object refused.</div></td></tr>
+          <tr><td class="verdict v-holds">&#10003; HOLDS</td>
+            <td>“Controlled access is linked, never downloaded”
+              <div class="pnote">Refused under every flag; no Synapse client exists.</div></td></tr>
+          <tr><td class="verdict v-holds">&#10003; HOLDS</td>
+            <td>“Read-only against S3”
+              <div class="pnote">Unsigned client; <code>sources.py</code> has no read or download method.</div></td></tr>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- ---------- RIGHT ---------- -->
+    <div class="col-r">
+      <h2>The eight that matter <span>&nbsp;· what breaks, what triggers it, and the fix</span></h2>
+      <table class="f">
+        <colgroup><col style="width:10.5mm"><col style="width:26.5mm"><col><col style="width:42mm"></colgroup>
+        <thead><tr><th>ID</th><th>Where</th><th>What breaks, and when</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="id"><span class="glyph g-high"></span>A1<span class="sevword">High</span></td>
+            <td class="where">xlsx.py<br>read_sheet()</td>
+            <td><b>A donor ID is printed as a column name.</b> The header is guessed as “the first row filling &ge;80% of the widest of the first 10 rows”. When the real header has over 20% blank cells — an unnamed index or spacer column, both common in the SEA-AD website workbooks — it is skipped and the <i>first data row</i> becomes the column names, verbatim. <em>Reproduced: a header reading</em> <code>H20.33.001 | Female | Braak III</code><em> — beside a note that that column’s values are withheld for looking like donor IDs. Header text never passes through the withholding rules; all four xlsx tests use full headers.</em></td>
+            <td class="fix">Put header strings through the same ID / free-text rules used on values. Require the chosen row to be mostly text and distinct from the rows beneath it, and report the confidence. Add a planted-secret test for a sparse header.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A2<span class="sevword">Medium</span></td>
+            <td class="where">plan.py<br>select()</td>
+            <td><b>An empty <code>--match</code> bypasses the whole-catalog guard.</b> The guard tests <code>match is None</code>, so <code>--match ""</code> plans across all 45,711 units and prints <b>46,143 lines / 9.24 TB</b> before <code>--max-gb</code> stops it. Same door: <code>peek --match ""</code>.</td>
+            <td class="fix">Treat an empty or <code>*</code>-only match as absent, so it meets the same refusal as no match at all.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A3<span class="sevword">Medium</span></td>
+            <td class="where">inspect_data.py<br>inspect_csv()</td>
+            <td><b>Column count and order are wrong for every pandas-written CSV.</b> Names are seeded from the raw header, then pandas renames the blank first field to <code>Unnamed: 0</code> — so both survive. Real file <code>DREAM/validation.csv</code> has 15 columns; the report says <b>“43 rows &times; 16 columns”</b>, phantom nameless column first, real index last.</td>
+            <td class="fix">Take column names from the pandas chunk only; drop the raw-header seed.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A4<span class="sevword">Medium</span></td>
+            <td class="where">seaad.py:62<br>step0b_fetch.py:97</td>
+            <td><b>The release pin can drift and the suite stays green.</b> Both files declare <code>MANIFEST</code> independently; the drift guard only checks step0/1/2/3 for a redeclaration and never compares the two literals. <em>I changed one and re-ran: 419 tests, still</em> <code>OK</code>. The fetch tool would then pull one release while the analysis reads another.</td>
+            <td class="fix">Import <code>seaad.MANIFEST</code> in <code>step0b_fetch.py</code>, or assert the two strings are equal in the drift test.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A5<span class="sevword">Medium</span></td>
+            <td class="where">step2_qc_metrics.py</td>
+            <td><b>CSR layout is assumed, never asserted.</b> It reads <code>X["indptr"]</code> and labels the sums per nucleus with no check of <code>encoding-type</code>. A CSC matrix would yield per-<i>gene</i> sums labelled per-nucleus, or an opaque broadcast error.</td>
+            <td class="fix">Assert <code>encoding-type == "csr_matrix"</code> and exit naming the layout actually found.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A6<span class="sevword">Medium</span></td>
+            <td class="where">step2_qc_metrics.py<br>ribo_mask</td>
+            <td><b><code>pct_ribo</code> over-counts.</b> <code>startswith("RPS")</code>/<code>("RPL")</code> also matches the RPS6K kinase family — RPS6KA1–A6, RPS6KB1/2, RPS6KC1, RPS6KL1 — plus RPL22L1 and RPS4Y1. Signalling genes, not ribosomal proteins, so the contamination proxy is inflated.</td>
+            <td class="fix">Anchor the pattern, e.g. <code>^RP[SL]\d+[A-Z]*$</code> — verified to drop all ten kinases while keeping RPS6, RPL13A, RPLP0, RPSA — or use a curated set.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A7<span class="sevword">Medium</span></td>
+            <td class="where">external.py<br>run_get()</td>
+            <td><b><code>get --external</code> dies on a 20-line traceback</b> when the HEAD request fails — offline, firewall, VPN, site down — <em>including under <code>--dry-run</code>, which promises to transfer nothing.</em> <code>sources --check</code> catches the identical failure one function away and prints one line.</td>
+            <td class="fix">Wrap the HEAD in <code>run_get</code> the way <code>check()</code> already does.</td>
+          </tr>
+          <tr>
+            <td class="id"><span class="glyph g-med"></span>A8<span class="sevword">Medium</span></td>
+            <td class="where">step3_annotation.py</td>
+            <td><b>The row-count integrity guards are <code>assert</code>s.</b> All seven — the only thing between a duplicated join and a silently wrong per-nucleus table — vanish under <code>python -O</code>.</td>
+            <td class="fix">Raise <code>SystemExit</code> instead, so the guard cannot be optimised away.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===================== BOTTOM BAND ===================== -->
+  <div class="band">
+    <div class="lows">
+      <b>The eleven low-severity defects.</b>
+      <div class="cols">
+        <b>L1</b> <code>inspect</code> abandons the remaining paths when one is a non-Zarr folder (<code>SystemExit</code> escapes <code>except Exception</code>), against its own “one bad file must not stop the rest”.
+        <b>L2</b> an empty CSV raises a bare <code>StopIteration</code>, no message.
+        <b>L3</b> a <code>|</code> inside a category level is unescaped and corrupts the Markdown table.
+        <b>L4</b> over-withholding: <code>Highest Lewy Body Disease</code> (3 clinical levels) is hidden as “free text” only because one level runs to 44 characters, past the 40-char rule.
+        <b>L5</b> <code>occipital</code> resolves silently to ESOC — a region with zero region-only data.
+        <b>L6</b> the two region alias tables have drifted (<code>A9</code>, <code>extrastriate</code>, <code>caudate nucleus</code> catalog-only; <code>hippocampus</code> pipeline-only), so <code>--region A9</code> works in one tool and fails in the other; the guard checks one direction only.
+        <b>L7</b> the first download <code>start</code> recommends is the smallest per-donor object — the one file where the &lt;5-donor floor hides nearly every level, so the guided first run returns the least informative report.
+        <b>L8</b> <code>step0b_fetch --confirm-gb</code> defaults to 1.0 against <code>index.py get</code>’s 0.0 (Fig 3).
+        <b>L9</b> the <code>syn26223298</code> controlled-access link is <code>http://</code> while open files are forced to https.
+        <b>L10</b> <code>get --limit N</code> is accepted and silently ignored.
+        <b>L11</b> <code>descriptors.run</code> tests membership by dict equality (O(n²)) — slow on a broad <code>--match</code>.
+        <br><br><b>Operational note, not a defect:</b> the committed catalog is a 2026-11-22 snapshot. 90 of 90 sampled data files still match live S3, but <code>Multiregion_2026/README.md</code> has changed, and the only remedy is a whole-bucket <code>refresh</code> (~1.9M keys; up to 36 min for neuropathology).
+      </div>
+    </div>
+
+    <div class="verify">
+      <h3>Verified working — run, not assumed</h3>
+      <ul>
+        <li>419 tests pass, <code>OK (skipped=19)</code>, ~1 s</li>
+        <li>Catalog exact: unit sums equal summary totals to the byte</li>
+        <li><code>reclassify</code> idempotent on all 3 buckets (0 relabelled)</li>
+        <li>Live fetch → md5 ETag match → SHA-256 ledger entry</li>
+        <li>A truncated cache file was caught (“DIFFERS from the ledger”, re-flagged <i>partial</i>); a file changed upstream was refused before a byte moved</li>
+        <li>90/90 sampled catalog rows still match live S3</li>
+        <li>Only 5 of 45,711 units unclassified (99.99% placed)</li>
+        <li>Withholding correct for CSV and h5ad: donor IDs, barcodes, free text, &lt;5-donor floor</li>
+        <li>Every documented README example ran as written</li>
+        <li>pyflakes clean; zip-bomb, IFD-loop and byte caps present in all readers</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>The exact command that reproduces each defect: <code>audit/reproduce.md</code>. No source file was modified.</span>
+    <span>Severity = user impact. HIGH breaks a stated guarantee &middot; MEDIUM yields wrong output or bypasses a guard &middot; LOW degrades the experience.</span>
+  </div>
+
+</div>
+</body>
+</html>
