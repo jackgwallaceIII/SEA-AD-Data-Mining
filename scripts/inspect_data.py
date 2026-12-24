@@ -311,6 +311,25 @@ def describe_column(name, kind, n_rows, nulls, distinct, id_value, note=None):
     return entry
 
 
+HEADER_CAUTION = {
+    "sparse": ("- **Check the column names.** The header row fills fewer cells than the "
+               "data below it, so some names are shown as `(column N)`. If the names "
+               "below look like data rather than labels, the header guess is wrong — "
+               "open the sheet and read the row named above."),
+    "guessed": ("- **WARNING: the column names are a guess.** No row in the first 10 was "
+                "a row of labels (every candidate held numbers, or values shaped like "
+                "donor IDs). The fullest early row was used instead, so these names may "
+                "be a data row. Any name that looked like a donor ID or a barcode was "
+                "replaced with `(column N)` and is not shown anywhere in this report."),
+}
+
+
+def _header_caution(confidence):
+    """The lines, if any, that qualify a sheet's column names."""
+    note = HEADER_CAUTION.get(confidence)
+    return ["", note] if note else []
+
+
 def donor_count(columns, key):
     """(number of donors in the file, how we know) or (None, None)."""
     for c in columns:
@@ -1134,6 +1153,7 @@ def to_markdown(r):
                       (f"Column names taken from row {sh['header_row']}"
                        + (f"; {above} title/group-label row(s) above it were skipped."
                           if above else ".")) if sh["header_row"] else "Empty sheet."]
+            lines += _header_caution(sh.get("header_confidence"))
             lines += _floor_md(sh.get("donor_floor"))
             if sh["columns"]:
                 lines += _column_table(sh["columns"])

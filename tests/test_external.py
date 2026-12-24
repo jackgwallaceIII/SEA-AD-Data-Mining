@@ -290,6 +290,52 @@ class TestWorkbook(unittest.TestCase):
         self.assertEqual(sh["rows"], 6)
         self.assertEqual({c["missing"] for c in sh["columns"]}, {0})
 
+    def test_sparse_header_is_not_overrun_by_the_first_data_row(self):
+        """The header a real SEA-AD workbook has: an unnamed index column and a
+        spacer, so it fills fewer cells than the data. The old rule measured it
+        against the widest DATA row, skipped it, and promoted row 2 — printing
+        donor IDs as column names. The names must come from row 1."""
+        rows = [[None, "Donor ID", None, "Sex", "Braak"]] + [
+            [i, f"H20.33.{i:03d}", None, ["Female", "Male"][i % 2], "Braak III"]
+            for i in range(1, 9)]
+        r, md = self.inspect(workbook([("Donors", False, rows)]))
+        sh = r["workbook"]["sheets"][0]
+        self.assertEqual((sh["header_row"], sh["rows_above_header"], sh["rows"]), (1, 0, 8))
+        self.assertEqual([c["name"] for c in sh["columns"]],
+                         ["(column 1)", "Donor ID", "(column 3)", "Sex", "Braak"])
+        self.assertEqual(sh["header_confidence"], "sparse")
+        self.assertIn("Check the column names", md)
+        blob = md + json.dumps(r)
+        for secret in ("H20.33.001", "H20.33.008"):
+            self.assertNotIn(secret, blob)
+
+    def test_a_donor_id_is_never_printed_as_a_column_name(self):
+        """The guarantee, independent of the guess: every early row holds a
+        number AND a donor ID, so no row looks like labels and the fill rule
+        falls through to a data row. The IDs must still not reach the report."""
+        rows = [[i, f"H20.33.{i:03d}", 70 + i, "Female"] for i in range(1, 9)]
+        r, md = self.inspect(workbook([("NoHeader", False, rows)]))
+        sh = r["workbook"]["sheets"][0]
+        self.assertEqual(sh["header_confidence"], "guessed")
+        self.assertEqual(sh["columns"][1]["name"], "(column 2)")
+        self.assertIn("the column names are a guess", md)
+        blob = md + json.dumps(r)
+        for secret in ("H20.33.001", "H20.33.002", "H20.33.008"):
+            self.assertNotIn(secret, blob)
+
+    def test_a_barcode_is_never_printed_as_a_column_name(self):
+        rows = [["ACGTACGTACGTACGT-1", 5, "x"]] + [[f"c{i}", i, "y"] for i in range(8)]
+        r, md = self.inspect(workbook([("Cells", False, rows)]))
+        sh = r["workbook"]["sheets"][0]
+        self.assertEqual(sh["columns"][0]["name"], "(column 1)")
+        self.assertNotIn("ACGTACGTACGTACGT-1", md + json.dumps(r))
+
+    def test_a_full_header_is_still_trusted(self):
+        r, md = self.inspect(workbook([("Donors", False, DONORS)]))
+        self.assertEqual(r["workbook"]["sheets"][0]["header_confidence"], "named")
+        self.assertNotIn("Check the column names", md)
+        self.assertNotIn("the column names are a guess", md)
+
     def test_source_line_is_the_web_address(self):
         _, md = self.inspect(workbook([("Donors", False, DONORS)]))
         self.assertIn("**Source:** `https://cdn.example.org/donors.xlsx`", md)

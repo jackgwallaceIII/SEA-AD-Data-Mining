@@ -30,31 +30,69 @@ Throughout, `PY=.venv/bin/python`.
 
 ### A1 — a donor ID is printed as a column name (`scripts/xlsx.py`, `read_sheet`)
 
+**FIXED** — see "Fix for A1" below. To see the original failure, stash the fix
+first (`git stash`), run the recipe, then `git stash pop`.
+
 Build a workbook whose real header row has blank cells (an unnamed index column
-and a spacer — both common in the SEA-AD website workbooks):
+and a spacer — both common in the SEA-AD website workbooks). The repo's own test
+helper writes one, so nothing extra needs installing (`openpyxl` is not in the
+lock file):
 
 ```bash
-.venv/bin/python - <<'PY'
-import openpyxl
-wb = openpyxl.Workbook(); ws = wb.active
-ws.append([None, "Donor ID", None, "Sex", "Braak"])        # real header, 2 of 5 blank
-ws.append([1, "H20.33.001", None, "Female", "Braak III"])  # first data row
-ws.append([2, "H20.33.002", None, "Male",   "Braak V"])
-for i in range(3, 12):
-    ws.append([i, f"H20.33.{i:03d}", None, "Female", "Braak IV"])
-wb.save("/tmp/header_trap.xlsx")
-PY
+.venv/bin/python - <<'EOF'
+import sys, pathlib
+sys.path.insert(0, "tests")
+from test_external import workbook
+rows = [[None, "Donor ID", None, "Sex", "Braak"]] + [
+    [i, f"H20.33.{i:03d}", None, ["Female", "Male"][i % 2], "Braak III"]
+    for i in range(1, 9)]
+pathlib.Path("/tmp/header_trap.xlsx").write_bytes(
+    workbook([("Donors", False, rows)]))
+EOF
 .venv/bin/python scripts/index.py inspect /tmp/header_trap.xlsx
 ```
 
-The printed report's header row reads `H20.33.001 | Female | Braak III` —
-real donor IDs, printed verbatim as *column names*, directly beneath a note
-saying that column's **values** are withheld for looking like donor IDs.
+Before the fix, the printed table's `column` entries read `1`, `H20.33.001`,
+`(column 3)`, `Male`, `Braak III` — real donor IDs printed verbatim as *column
+names*, directly beside a note saying that column's **values** are withheld for
+looking like donor IDs. The sheet also reported **7** rows, not 8: the first data
+row was consumed as the header.
 
-Cause: the header is guessed as "the first of the first 10 rows filling ≥80% of
-the widest row". A header with >20% blanks loses to the data row beneath it, and
-header strings are never passed through `describe_column`'s ID / free-text rules.
-All four `.xlsx` tests in `tests/test_external.py` use fully populated headers.
+Cause: the header was guessed as "the first of the first 10 rows filling ≥80% of
+the widest". The widest row is a *data* row, so a header with >20% blanks was
+measured against a bar it could not clear and lost to the data row beneath it.
+Header strings were never passed through `describe_column`'s ID / free-text
+rules. All four `.xlsx` tests in `tests/test_external.py` used fully populated
+headers.
+
+### Fix for A1
+
+Two changes, kept separate on purpose — a heuristic can be wrong, a privacy
+guarantee cannot:
+
+1. **Selection** (`xlsx._header_index`). A row is a candidate header only if
+   every cell it fills is text and none looks like a donor ID or barcode. The
+   80% fill rule is now measured against the fullest **candidate**, not the
+   fullest row, so a sparse header is no longer outbid by the data beneath it.
+2. **Guarantee** (`xlsx.read_sheet`). Any chosen header cell matching the donor
+   ID or barcode pattern is replaced with `(column N)` before it can reach a
+   report. This runs regardless of what the heuristic picked, and reuses
+   `inspect_data.looks_like_ids`, so a value and a column name are judged by one
+   rule.
+
+The sheet now also carries `header_confidence` — `named`, `sparse` or `guessed`
+— and the report prints a caution for the last two instead of presenting a guess
+as fact.
+
+After the fix the same recipe gives names `(column 1)`, `Donor ID`,
+`(column 3)`, `Sex`, `Braak`; 8 rows; a "Check the column names" caution; and no
+donor ID anywhere in the `.md` or `.json`.
+
+Four regression tests were added to `tests/test_external.py`
+(`test_sparse_header_is_not_overrun_by_the_first_data_row`,
+`test_a_donor_id_is_never_printed_as_a_column_name`,
+`test_a_barcode_is_never_printed_as_a_column_name`,
+`test_a_full_header_is_still_trusted`). Suite: **423 tests, `OK (skipped=19)`**.
 
 ## MEDIUM
 

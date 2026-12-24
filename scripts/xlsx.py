@@ -11,12 +11,25 @@ same in every format.
 
 Decisions made here, and why:
 
-1. THE HEADER IS THE FIRST NEARLY-FULL ROW, AND THE REPORT SAYS WHICH ROW.
+1. THE HEADER IS THE FIRST ROW THAT LOOKS LIKE COLUMN NAMES, AND THE
+   REPORT SAYS WHICH ROW AND HOW SURE IT IS.
    Spreadsheets often have a title line or merged group labels above the
-   column names; those rows fill fewer cells. The header is the first row
-   filling at least 80% as many cells as the fullest of the first 10 rows.
-   The report states the row used and how many rows above it were skipped,
-   so a wrong guess is visible rather than silent.
+   column names; those rows fill fewer cells. A row is a candidate header
+   only if every cell it fills is text and none of them looks like a donor
+   ID or a barcode -- column names are names, and a row of IDs is data.
+   The header is the first candidate filling at least 80% as many cells as
+   the fullest CANDIDATE. Measuring against the fullest candidate rather
+   than the fullest row matters: a real header with blank cells (an unnamed
+   index or a spacer column, both common in the SEA-AD workbooks) fills
+   fewer cells than the data beneath it, and measuring against the data
+   would skip the header and promote the first data row to column names.
+   If no row in the first 10 looks like names, the old fill rule is used
+   and the report says the header was guessed.
+
+   Independently of all that, a header cell that looks like a donor ID or a
+   barcode is never printed: it is replaced with '(column N)'. The guess
+   above can be wrong; this cannot. Both tests use inspect_data's own
+   looks_like_ids, so a value and a column NAME are judged by one rule.
 
 2. TYPES COME FROM THE CELLS, WITH ONE CAVEAT STATED.
    Numbers, text, true/false and Excel errors are told apart by the cell
@@ -132,18 +145,55 @@ def _cells(z, path, shared):
             el.clear()
 
 
-def read_sheet(z, sheet, shared, track_cap):
+def _looks_like_names(cells, looks_like_ids):
+    """True if this row could be a row of column names.
+
+    Column names are names: every cell a row fills must be text (a number,
+    a boolean or an Excel error marks it as data), and none of them may look
+    like a donor ID or a barcode. The ID test is inspect_data's own, so a
+    value and a column name are judged by exactly one rule.
+    """
+    if not cells:
+        return False
+    if any(kind != "text" for kind, _ in cells.values()):
+        return False
+    return not looks_like_ids([v for _, v in cells.values()])
+
+
+def _header_index(first, looks_like_ids):
+    """(index of the header among `first`, how sure we are).
+
+    Confidence is one of:
+      'named'   -- a row of names, as full as any other row of names
+      'sparse'  -- a row of names, but it fills fewer cells than the data
+                   below it, so blank header cells are being named '(column N)'
+      'guessed' -- no row in the first 10 looked like names; the old
+                   fill-ratio rule was used and may well have picked data
+    """
+    widest = max(len(c) for _, c in first)
+    named = [i for i, (_, c) in enumerate(first) if _looks_like_names(c, looks_like_ids)]
+    if named:
+        # Measure against the fullest CANDIDATE, not the fullest row: a header
+        # with blank cells must not be ruled out by the data beneath it.
+        widest_named = max(len(first[i][1]) for i in named)
+        k = next(i for i in named if len(first[i][1]) >= 0.8 * widest_named)
+        return k, ("named" if len(first[k][1]) >= 0.8 * widest else "sparse")
+    return next(i for i, (_, c) in enumerate(first) if len(c) >= 0.8 * widest), "guessed"
+
+
+def read_sheet(z, sheet, shared, track_cap, looks_like_ids):
     """Header, row count and per-column facts for one sheet.
 
     Each column counts the cells it HAS ('filled'); missing = rows - filled,
     so a column that only starts partway down is still counted correctly.
     """
     header, header_row, cols, n, above = None, None, {}, 0, 0
+    confidence = None
     rows_iter = _cells(z, sheet["path"], shared)
     # Look at the first rows with content before choosing the header: title or
     # merged group-label rows ("RIPA Buffer Tissue extractions") sit above the
-    # real column names and fill fewer cells. The header is the first row that
-    # fills at least 80% as many cells as the fullest of the first 10 rows.
+    # real column names and fill fewer cells. See decision 1 in the module
+    # docstring for how the header row is chosen.
     first = []
     for r, cells in rows_iter:
         if cells:
@@ -151,11 +201,16 @@ def read_sheet(z, sheet, shared, track_cap):
         if len(first) == 10:
             break
     if first:
-        widest = max(len(c) for _, c in first)
-        k = next(i for i, (_, c) in enumerate(first) if len(c) >= 0.8 * widest)
+        k, confidence = _header_index(first, looks_like_ids)
         r, cells = first[k]
         width = max(cells) + 1
         header = [str(cells[j][1]) if j in cells else f"(column {j + 1})" for j in range(width)]
+        # A name that looks like a donor ID or a barcode is a VALUE that the
+        # guess above mistook for a name. Never print it. This is the last
+        # line before the report, and it does not depend on the guess being
+        # right -- 'guessed' is the only branch that can reach it with IDs.
+        header = [f"(column {j + 1})" if looks_like_ids([h]) else h
+                  for j, h in enumerate(header)]
         header_row, above = r, k
         pending = first[k + 1:]
         header = _disambiguate(header, [c for _, c in first[:k]])
@@ -185,7 +240,7 @@ def read_sheet(z, sheet, shared, track_cap):
     for j in sorted(cols):                       # cells right of the header row
         while j >= len(header):
             header.append(f"(column {len(header) + 1})")
-    return header, header_row, cols, n, above
+    return header, header_row, cols, n, above, confidence
 
 
 def _disambiguate(header, label_rows):
@@ -235,7 +290,8 @@ def inspect(path, describe_column, looks_like_ids, track_cap=100_000):
         shared = _shared(z)
         sheets = []
         for s in _sheets(z):
-            header, header_row, cols, n, above = read_sheet(z, s, shared, track_cap)
+            header, header_row, cols, n, above, confidence = read_sheet(
+                z, s, shared, track_cap, looks_like_ids)
             columns = []
             for j, name in enumerate(header):
                 c = cols.get(j, {"kinds": set(), "filled": 0, "distinct": set(),
@@ -245,5 +301,6 @@ def inspect(path, describe_column, looks_like_ids, track_cap=100_000):
                     None if c["overflow"] else c["distinct"], looks_like_ids(c["first"])))
             sheets.append({"name": s["name"], "hidden": s["hidden"], "rows": n,
                            "header_row": header_row, "rows_above_header": above,
+                           "header_confidence": confidence,
                            "columns": columns})
     return {"sheets": sheets}
