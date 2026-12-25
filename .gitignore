@@ -4,6 +4,10 @@ abc_cache/
 # Downloaded S3 bucket data — re-fetch with `python scripts/index.py get`
 data_cache/
 
+# Where `python scripts/index.py storage set` records the download location.
+# Per-machine: a drive letter or mount point means nothing on anyone else's.
+.seaad/
+
 # Large data outputs
 *.h5ad
 *.h5

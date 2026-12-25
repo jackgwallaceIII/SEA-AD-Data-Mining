@@ -40,6 +40,7 @@ import pathlib
 import sys
 
 import index
+import storage
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -121,7 +122,18 @@ def run(region=None, catalog_dir=None, data_dir=None, report_dir=None, env_check
         vocab=None, out=print):
     import regions as regions_mod
     catalog_dir = pathlib.Path(catalog_dir or index.CATALOG_DIR)
-    data_dir = pathlib.Path(data_dir or ROOT / "data_cache")
+    # start is the diagnostic command, so a configured drive that is not
+    # mounted is something to REPORT, not to exit on: someone whose
+    # external drive is unplugged runs `start` precisely to find out what
+    # is wrong, and refusing to run would tell them nothing.
+    storage_problem = None
+    if data_dir is None:
+        data_dir, storage_source, storage_problem = storage.location()
+        if storage_problem:
+            data_dir = storage.default_dir(ROOT)      # only to read local state
+    else:
+        storage_source = "default"
+    data_dir = pathlib.Path(data_dir)
     report_dir = pathlib.Path(report_dir or ROOT / "results" / "reports")
     vocab = vocab or regions_mod.default()
     code = "LEC"
@@ -166,6 +178,14 @@ def run(region=None, catalog_dir=None, data_dir=None, report_dir=None, env_check
     # 2. what is here
     st = local_state(catalog_dir, data_dir, report_dir)
     out(f"\n2. WHAT IS HERE (local files only; nothing was contacted)")
+    if storage_problem:
+        out(f"   NO  downloads go to {storage.location()[0]}, which is NOT available")
+        out(f"       ({storage.MARKER} is not there — an unplugged drive, an unmounted")
+        out(f"        share, or purged cluster scratch). get, peek and inspect will")
+        out(f"        refuse until it is back. Details:")
+        out(f"        python scripts/index.py storage")
+    elif storage_source != "default":
+        out(f"   ok  downloads go to {data_dir}")
     if st["buckets"]:
         out(f"   catalog:   {st['units']:,} current units, {index.human(st['size'])}, in "
             f"{len(st['buckets'])} bucket(s); listed "

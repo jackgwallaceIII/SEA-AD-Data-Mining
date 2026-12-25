@@ -499,29 +499,32 @@ def cmd_search(args):
 def cmd_get(args):
     import download
     import plan
+    import storage
+    data_dir = storage.require()          # refuses if a configured drive is absent
     if args.external:
         import external
         if args.region or args.match:
             raise SystemExit("\n--external selects by source id only (see: index.py sources).")
-        return external.run_get(args.external, max_gb=args.max_gb, dry_run=args.dry_run,
-                                yes=args.yes, force=args.force)
+        return external.run_get(args.external, data_dir=data_dir, max_gb=args.max_gb,
+                                dry_run=args.dry_run, yes=args.yes, force=args.force)
     if args.descriptors:
         import descriptors
         if args.region:
             raise SystemExit("\n--descriptors selects folders with --match only.")
         return descriptors.run(args.match, bucket=args.bucket, dry_run=args.dry_run,
-                               yes=args.yes, force=args.force, confirm_gb=args.confirm_gb)
+                               yes=args.yes, force=args.force, confirm_gb=args.confirm_gb,
+                               data_dir=data_dir)
     p, code = plan.preview(args.region, match=args.match, modality=args.modality,
                            product=args.product, bucket=args.bucket,
                            include_deprecated=args.deprecated,
                            include_shared=args.include_shared, max_gb=args.max_gb,
-                           limit=args.limit)
+                           limit=args.limit, data_dir=data_dir)
     if code:
         return code
     if args.dry_run:
         print("\n  --dry-run: nothing was transferred.")
         return 0
-    return download.run(p, plan.DATA_DIR, yes=args.yes, force=args.force,
+    return download.run(p, data_dir, yes=args.yes, force=args.force,
                         confirm_gb=args.confirm_gb)
 
 
@@ -546,8 +549,21 @@ def cmd_report(args):
 
 def cmd_peek(args):
     import peek
+    import storage
     return peek.run(args.match, bucket=args.bucket, max_kb=args.max_kb,
-                    dry_run=args.dry_run, yes=args.yes)
+                    dry_run=args.dry_run, yes=args.yes, data_dir=storage.require())
+
+
+def cmd_storage(args):
+    import storage
+    if args.action == "set":
+        if not args.path:
+            raise SystemExit("\nstorage set needs a folder: "
+                             "python scripts/index.py storage set /path/to/folder")
+        return storage.set_dir(args.path)
+    if args.action == "unset":
+        return storage.unset()
+    return storage.report()
 
 
 def cmd_issues(args):
@@ -558,20 +574,22 @@ def cmd_issues(args):
 
 def cmd_inspect(args):
     import inspect_data
+    import storage
+    data_dir = storage.require()
     paths = list(args.paths)
     if args.downloaded:
-        paths += inspect_data.downloaded_files()
+        paths += inspect_data.downloaded_files(data_dir)
     if not paths and args.downloaded:
-        raise SystemExit("\nNothing to inspect: data_cache/_ledger.csv lists no downloaded file "
+        raise SystemExit(f"\nNothing to inspect: {data_dir}/_ledger.csv lists no downloaded file "
                          "that is still on disk.\nPreview and download one first; "
                          "python scripts/index.py start shows how.")
     if not paths:
-        raise SystemExit("\nGive a file path, or --downloaded for every file in "
-                         "data_cache/_ledger.csv.")
+        raise SystemExit(f"\nGive a file path, or --downloaded for every file in "
+                         f"{data_dir}/_ledger.csv.")
     failed = []
     for p in paths:
         try:
-            report, md = inspect_data.inspect(p)
+            report, md = inspect_data.inspect(p, data_dir=data_dir)
         except Exception as exc:          # one bad file must not stop the rest
             failed.append(p)
             print(f"\n  FAILED to inspect {p}: {type(exc).__name__}: {exc}")
@@ -665,7 +683,7 @@ def build_parser():
     p = sub.add_parser("inspect", help="structure report for downloaded files (no contents)")
     p.add_argument("paths", nargs="*", help="file(s) under data_cache/")
     p.add_argument("--downloaded", action="store_true",
-                   help="inspect every file recorded in data_cache/_ledger.csv")
+                   help="inspect every file recorded in the cache's _ledger.csv")
     p.set_defaults(func=cmd_inspect)
 
     p = sub.add_parser("sources", help="sources outside the buckets: open web files, "
@@ -687,6 +705,12 @@ def build_parser():
     p.add_argument("--dry-run", action="store_true", help="show what would be read; read nothing")
     p.add_argument("--yes", "-y", action="store_true", help="confirm without asking")
     p.set_defaults(func=cmd_peek)
+
+    p = sub.add_parser("storage", help="where downloaded data goes (see: storage set)")
+    p.add_argument("action", nargs="?", default="show", choices=["show", "set", "unset"],
+                   help="show (default), set <path>, or unset")
+    p.add_argument("path", nargs="?", help="folder for `set`; must be outside the repository")
+    p.set_defaults(func=cmd_storage)
 
     p = sub.add_parser("issues", help="known problems in the upstream data (catalog/known_issues.csv)")
     p.add_argument("--all", action="store_true", help="include resolved issues")

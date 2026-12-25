@@ -181,7 +181,14 @@ hidden unless you ask for them.
 - **Read-only against S3.** Listing and header checks need no approval
   because no content moves.
 
-Downloads go to `data_cache/`, which is gitignored.
+Downloads go to `data_cache/`, which is gitignored. Short of space, or
+working from an external drive, a shared drive or a cluster? See
+**[docs/storage.md](docs/storage.md)**, or:
+
+```bash
+python scripts/index.py storage                      # where data goes, free space
+python scripts/index.py storage set /path/to/folder  # put it somewhere else
+```
 
 ---
 
@@ -353,7 +360,7 @@ every step.
 python -m unittest discover -s tests -t tests
 ```
 
-428 tests on stdlib `unittest`, about a second. They use synthetic files
+479 tests on stdlib `unittest`, about a second. They use synthetic files
 and in-memory stand-ins for S3 and the web, so they need no data and no
 network.
 
@@ -364,8 +371,8 @@ clone expect:
 
 | install | result |
 |---|---|
-| full (`requirements-lock.txt`) | `Ran 428 tests` … `OK (skipped=19)` |
-| minimal (`requirements.txt`) | `Ran 363 tests` … `OK (skipped=23)` |
+| full (`requirements-lock.txt`) | `Ran 479 tests` … `OK (skipped=19)` |
+| minimal (`requirements.txt`) | `Ran 414 tests` … `OK (skipped=23)` |
 
 Skips are normal. **An `ERROR` is not** — that means something is wrong,
 not that a package is missing.

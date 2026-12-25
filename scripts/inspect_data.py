@@ -122,8 +122,11 @@ import json
 import pathlib
 import re
 
+import storage
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data_cache"
+# The default only; see the note in plan.py and scripts/storage.py.
+DATA_DIR = storage.default_dir(ROOT)
 OUT_DIR = ROOT / "results" / "inspect"
 CATALOG_FILES = ROOT / "catalog" / "files"
 

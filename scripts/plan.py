@@ -76,11 +76,15 @@ import pathlib
 
 import browse
 import index
+import storage
 import issues as issues_mod
 import regions as regions_mod
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data_cache"
+# The default only. index.py resolves the configured location with
+# storage.require() and passes it in as data_dir; this keeps direct
+# imports and the tests working unchanged. See scripts/storage.py.
+DATA_DIR = storage.default_dir(ROOT)
 
 MANY_OBJECTS = 1000
 

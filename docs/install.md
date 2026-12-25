@@ -162,8 +162,8 @@ What to expect in a fresh clone:
 
 | install | result |
 |---|---|
-| full (`requirements-lock.txt`) | `Ran 428 tests` … `OK (skipped=19)` |
-| minimal (`requirements.txt`) | `Ran 363 tests` … `OK (skipped=23)` |
+| full (`requirements-lock.txt`) | `Ran 479 tests` … `OK (skipped=19)` |
+| minimal (`requirements.txt`) | `Ran 414 tests` … `OK (skipped=23)` |
 
 The minimal install runs fewer because whole modules that need
 `abc_atlas_access` are skipped in one go, and a few others need
