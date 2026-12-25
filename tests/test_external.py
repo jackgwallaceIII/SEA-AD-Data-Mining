@@ -142,6 +142,43 @@ class TestGet(SourceCase):
         return external.run_get(pattern, data_dir=self.data, sources_path=self.src,
                                 out=self.lines.append, **kw)
 
+    def test_an_unreachable_url_is_a_message_not_a_traceback(self):
+        """A7: run_get called head() unguarded, so any network failure came
+        out as a raw traceback. The README's own step 3 is a web command,
+        so this was the first thing a new user behind a proxy saw.
+        """
+        import urllib.error
+
+        def refuses(req, timeout=None):
+            raise urllib.error.URLError("Tunnel connection failed: 403 Forbidden")
+
+        with self.assertRaises(SystemExit) as cm:
+            self.get(opener=refuses, dry_run=True)
+        text = str(cm.exception)
+        self.assertIn("CANNOT REACH web-donor-metadata", text)
+        self.assertIn("URLError", text)                      # the cause is kept
+        self.assertIn("403 Forbidden", text)
+        self.assertIn("Nothing was downloaded", text)
+        self.assertIn("sources --check", text)               # and what to do next
+        self.assertNotIn("Traceback", text)
+
+    def test_every_kind_of_failure_is_caught_not_just_urlerror(self):
+        """A timeout, a DNS failure and a bad URL are all different types."""
+        import socket
+        import urllib.error
+        for exc in (socket.timeout("timed out"),
+                    urllib.error.HTTPError(URL, 404, "Not Found", {}, None),
+                    ConnectionResetError("reset by peer"),
+                    ValueError("unknown url type")):
+            def refuses(req, timeout=None, _e=exc):
+                raise _e
+            with self.assertRaises(SystemExit) as cm:
+                self.get(opener=refuses, dry_run=True)
+            self.assertIn("CANNOT REACH", str(cm.exception), type(exc).__name__)
+
+    def test_a_reachable_source_is_unaffected(self):
+        self.assertEqual(self.get(dry_run=True, opener=FakeWeb({URL: b"abc"})), 0)
+
     def test_controlled_is_always_refused(self):
         for kw in ({}, {"yes": True, "force": True}, {"dry_run": True}):
             with self.assertRaises(SystemExit) as cm:

@@ -60,6 +60,31 @@ class TestSelection(PlanCase):
             self.preview()
         self.assertIn("Refusing", str(cm.exception))
 
+    def test_a_match_that_matches_everything_is_refused(self):
+        """A2: --match "" is not None, so it passed the whole-catalog guard
+        and became the glob '**'. The real catalog planned 45,711 units and
+        9.24 TB; only --max-gb stopped it, and raising --max-gb is a
+        documented thing to do.
+        """
+        for pattern in ("", "*", "**", "   ", "***"):
+            with self.assertRaises(SystemExit) as cm:
+                self.preview(match=pattern)
+            text = str(cm.exception)
+            self.assertIn("Refusing", text, f"--match {pattern!r} was not refused")
+            self.assertIn("matches every unit", text, f"--match {pattern!r}")
+
+    def test_an_empty_match_beside_a_region_falls_back_to_the_region(self):
+        """The region is doing the narrowing, so this is not dangerous."""
+        plain, _ = self.preview("MTG")
+        starred, _ = self.preview("MTG", match="*")
+        self.assertEqual([u["unit"] for u in starred["units"]],
+                         [u["unit"] for u in plain["units"]])
+
+    def test_a_pattern_with_content_still_works(self):
+        for pattern in ("final-nuclei", "*final-nuclei*", "*.h5ad", "?"):
+            p, _ = self.preview(match=pattern)
+            self.assertIsNotNone(p, f"--match {pattern!r} should be allowed")
+
     def test_region_excludes_shared_units_unless_asked(self):
         p, _ = self.preview("MTG")
         self.assertTrue(all(len(u["region_list"]) == 1 for u in p["units"]))

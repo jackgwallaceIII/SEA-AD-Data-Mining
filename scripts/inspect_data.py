@@ -416,22 +416,35 @@ def count_lines(path, compression=None):
         return sum(1 for _ in fh)
 
 
+def _blank_column():
+    return {"kind": None, "nulls": 0, "distinct": set(), "overflow": False,
+            "id_value": False}
+
+
 def inspect_csv(path, compression=None, sep=","):
+    """Structure of a CSV: one entry per column, as pandas reads them.
+
+    Column names come from pandas and nowhere else. This used to seed the
+    column map from the file's literal first line, read with csv.reader,
+    and then add whatever pandas reported as it went. Those two disagree
+    on any CSV that pandas itself wrote with its index, which is most of
+    them: the index column's header is empty on disk and 'Unnamed: 0' to
+    pandas, so both landed in the map. Every such file was reported with
+    one column too many -- a phantom '' of type 'empty' -- and the real
+    index column was listed last instead of first. A column count is the
+    first thing anyone checks a table against, so it has to be the count
+    their own pandas will see.
+    """
     import pandas as pd
-    with _open_text(path, compression) as fh:
-        header = next(csv.reader(fh, delimiter=sep))
     dialect_note = ""
-    cols = {name: {"kind": None, "nulls": 0, "distinct": set(), "overflow": False,
-                   "id_value": False}
-            for name in header}
+    cols = {}
     n_rows = 0
     reader = pd.read_csv(path, chunksize=CHUNK_ROWS, low_memory=False, sep=sep,
                          compression=compression or "infer")
     for chunk in reader:
         n_rows += len(chunk)
         for name in chunk.columns:
-            c = cols.setdefault(name, {"kind": None, "nulls": 0, "distinct": set(),
-                                       "overflow": False, "id_value": False})
+            c = cols.setdefault(name, _blank_column())
             s = chunk[name]
             c["kind"] = _merge_kind(c["kind"], _kind(s))
             c["nulls"] += int(s.isna().sum())
@@ -445,6 +458,15 @@ def inspect_csv(path, compression=None, sep=","):
                 if sample.str.match(DONOR_VALUE).any() or \
                         sample.str.match(BARCODE_VALUE).any():
                     c["id_value"] = True
+
+    if not cols:
+        # A header-only file yields no chunk at all, so the loop above saw
+        # nothing. Ask pandas for the names by themselves rather than
+        # reaching for the raw header, so the names still come from one
+        # place and a 0-row file reports its real columns.
+        names = pd.read_csv(path, nrows=0, sep=sep,
+                            compression=compression or "infer").columns
+        cols = {name: _blank_column() for name in names}
 
     columns = [describe_column(name, c["kind"], n_rows, c["nulls"],
                                None if c["overflow"] else c["distinct"], c["id_value"])

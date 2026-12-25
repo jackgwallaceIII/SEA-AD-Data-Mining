@@ -27,7 +27,12 @@ Decisions made here, and why:
    that does not exist: someone who believes they limited the selection
    can answer y to far more than they meant.
 
-3. A BROAD SELECTION IS REFUSED.
+3. A BROAD SELECTION IS REFUSED, INCLUDING AN EMPTY --match.
+   No region and no --match is refused. So is a --match that matches
+   everything -- "" or "*" -- which previously slipped through, because
+   it is not None, and planned the whole catalog. show, search, get,
+   peek and get --descriptors all narrow through select(), so the check
+   belongs here and nowhere else.
    With no region and no --match, the selection would be the whole
    9 TB catalog. That is refused outright, like `step0b_fetch.py get
    <directory>` with no narrowing.
@@ -98,6 +103,19 @@ def local_state(row, data_dir=DATA_DIR):
     return ("present" if have == row["size"] else "partial"), have
 
 
+def narrows(match):
+    """Does this --match actually exclude anything?
+
+    `--match ""` is not None, so it used to pass the whole-catalog guard,
+    and then became the glob '**', which matches every unit: 45,711 units
+    and 9.24 TB planned. The --max-gb cap caught it afterwards, but a cap
+    is the last line of defence, not the first, and raising the cap is a
+    documented thing to do. A pattern of nothing but '*' has the same
+    effect, so it is refused the same way.
+    """
+    return bool(match.strip()) and set(match.strip()) != {"*"}
+
+
 def select(region=None, match=None, modality=None, product=None, bucket=None,
            include_deprecated=False, include_shared=False,
            catalog_dir=index.CATALOG_DIR, vocab=None, limit=0):
@@ -108,6 +126,15 @@ def select(region=None, match=None, modality=None, product=None, bucket=None,
     command always gives the same units, and what it dropped is counted in
     left_out rather than disappearing.
     """
+    if match is not None and not narrows(match):
+        if region is None:
+            raise SystemExit(
+                f"\nRefusing to plan a download of the whole catalog (~9 TB).\n"
+                f"--match {match!r} matches every unit, so it narrows nothing.\n"
+                f"Give a pattern with something in it, e.g. --match 'final-nuclei',\n"
+                f"or a region (e.g. MTG). See what is there first:\n"
+                f"  python scripts/index.py show MTG")
+        match = None                             # a region is doing the narrowing
     if region is None and match is None:
         raise SystemExit(
             "\nRefusing to plan a download of the whole catalog (~9 TB).\n"

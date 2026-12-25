@@ -121,6 +121,71 @@ class TestCsvStructure(InspectCase):
         self.assertEqual((r["detected_format"], r["rows"]), ("gzip", 50))
 
 
+class TestColumnCountMatchesPandas(InspectCase):
+    """A3: the count must be the one the reader's own pandas will see.
+
+    inspect_csv seeded its column map from the file's literal first line
+    and then added whatever pandas reported. The two disagree on any CSV
+    pandas wrote with its index -- '' on disk, 'Unnamed: 0' to pandas --
+    so both went in: one column too many, a phantom '' of type 'empty',
+    and the real index column listed last instead of first.
+    """
+
+    def frame(self, df, **kw):
+        import pandas as pd
+        p = self.path
+        df.to_csv(p, **kw)
+        r, _ = self.inspect(p)
+        return r, list(pd.read_csv(p).columns)
+
+    def test_unnamed_first_column_is_not_counted_twice(self):
+        import pandas as pd
+        df = pd.DataFrame({"donor": ["H20.33.001", "H20.33.002"], "value": [1.5, 2.5]})
+        r, truth = self.frame(df, index=True)          # pandas' default
+        self.assertEqual([c["name"] for c in r["columns"]], truth)
+        self.assertEqual(len(r["columns"]), 3)
+        self.assertEqual(r["rows"], 2)
+
+    def test_no_phantom_empty_column_appears(self):
+        import pandas as pd
+        df = pd.DataFrame({"donor": ["H20.33.001"], "value": [1.5]})
+        r, _ = self.frame(df, index=True)
+        self.assertNotIn("", [c["name"] for c in r["columns"]],
+                         "the raw header's empty index name leaked in as a column")
+        self.assertFalse([c for c in r["columns"] if c["type"] == "empty"],
+                         "a column of type 'empty' that is not in the file")
+
+    def test_the_index_column_keeps_its_position(self):
+        import pandas as pd
+        df = pd.DataFrame({"donor": ["H20.33.001"], "value": [1.5]})
+        r, _ = self.frame(df, index=True)
+        self.assertEqual([c["name"] for c in r["columns"]][0], "Unnamed: 0",
+                         "the index column is written first and must be reported first")
+
+    def test_a_named_index_is_unaffected(self):
+        import pandas as pd
+        df = pd.DataFrame({"value": [1.5, 2.5]}, index=pd.Index(["a", "b"], name="key"))
+        r, truth = self.frame(df, index=True)
+        self.assertEqual([c["name"] for c in r["columns"]], truth)
+        self.assertEqual([c["name"] for c in r["columns"]], ["key", "value"])
+
+    def test_a_plain_csv_is_unaffected(self):
+        import pandas as pd
+        df = pd.DataFrame({"donor": ["H20.33.001"], "value": [1.5]})
+        r, truth = self.frame(df, index=False)
+        self.assertEqual([c["name"] for c in r["columns"]], truth)
+        self.assertEqual(len(r["columns"]), 2)
+
+    def test_a_header_only_file_still_reports_its_columns(self):
+        """0 rows yields no chunk at all; the names must still come through."""
+        import pandas as pd
+        df = pd.DataFrame({"donor": pd.Series(dtype=str), "value": pd.Series(dtype=float)})
+        r, truth = self.frame(df, index=False)
+        self.assertEqual(r["rows"], 0)
+        self.assertEqual([c["name"] for c in r["columns"]], truth)
+        self.assertEqual(len(r["columns"]), 2)
+
+
 class TestNothingLeaks(InspectCase):
 
     def test_identifier_columns_are_withheld(self):

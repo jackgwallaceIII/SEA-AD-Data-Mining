@@ -30,14 +30,22 @@ Decisions made here, and why:
    request access. `get` refuses them by design, whatever flags are given.
    The tool has no Synapse client and stores no credentials.
 
-4. OPEN FILES GO THROUGH THE SAME GUARDS AS S3 FILES.
+4. A WEBSITE THAT WILL NOT ANSWER IS NOT A CRASH.
+   head() is one urllib call, and urllib raises for everything from "no
+   network" to "404". check() has always caught that per source and kept
+   going. run_get did not, so a failed HEAD came out as a 20-line
+   traceback -- and the first command the README offers is a web one, so
+   this was the first thing a new user with a blocked network saw. It now
+   exits with the URL, the error, and what to try, via unreachable().
+
+5. OPEN FILES GO THROUGH THE SAME GUARDS AS S3 FILES.
    Preview with the size from a fresh HEAD, --max-gb, y/N or --yes,
    a .part file renamed only after checks pass, a SHA-256 in the same
    ledger. The size must match the HEAD answer. Verification wording is
    honest: a web server's ETag is not promised to be an MD5, so the
    ledger says 'md5 matches ETag' only when it does, else 'size only'.
 
-5. FILES LAND IN data_cache/web/<host>/<file name>.
+6. FILES LAND IN data_cache/web/<host>/<file name>.
    data_cache/ is already gitignored, so nothing downloaded can be
    committed by accident.
 """
@@ -125,6 +133,32 @@ def head(url, opener=None):
                 "content_type": h.get("Content-Type") or ""}
 
 
+def unreachable(row, exc):
+    """What to print when a source's URL cannot be reached.
+
+    A website is not S3: it goes down, it moves a file, and a laptop on a
+    train has no network at all. None of that is a bug in this tool, and
+    none of it should surface as a traceback -- a traceback reads as "the
+    tool is broken", which sends someone to the wrong problem entirely.
+    """
+    return (f"\n{'=' * 78}\nCANNOT REACH {row['id']}\n{'=' * 78}\n"
+            f"  {row['url']}\n"
+            f"  {type(exc).__name__}: {exc}\n\n"
+            f"  Nothing was downloaded. This is the website not answering, not a\n"
+            f"  problem with your install or your selection. Usual causes:\n"
+            f"    - no network, or a proxy or firewall in the way\n"
+            f"      (institutional networks and VPNs often block direct downloads)\n"
+            f"    - the site is down, or slow enough to time out (30 s)\n"
+            f"    - SEA-AD moved or renamed the file\n\n"
+            f"  Check every open source at once, which only reads headers:\n"
+            f"    python scripts/index.py sources --check\n"
+            f"  If that fails for everything, it is your network. If it fails for\n"
+            f"  this one alone, the URL in catalog/external_sources.csv is stale:\n"
+            f"  open {row['url'].split('/')[2]} in a browser and compare.\n\n"
+            f"  The S3 commands (show, search, get, peek, inspect) do not use the\n"
+            f"  website and are unaffected.")
+
+
 def check(sources_path=None, status_path=None, opener=None, out=print):
     rows = [r for r in load(sources_path) if r["access"] == "open"]
     now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
@@ -201,7 +235,10 @@ def run_get(pattern, data_dir=None, max_gb=50.0, dry_run=False, yes=False, force
     out(f"\n{'=' * 78}\nDOWNLOAD PLAN — open web files (sizes from a fresh HEAD)\n{'=' * 78}")
     todo, need = [], 0
     for r in chosen:
-        h = head(r["url"], opener)
+        try:
+            h = head(r["url"], opener)
+        except Exception as exc:
+            raise SystemExit(unreachable(r, exc)) from None
         dest = destination(r, data_dir)
         have = dest.stat().st_size if dest.exists() else None
         state = ("present" if h["size"] is not None and have == h["size"] else
