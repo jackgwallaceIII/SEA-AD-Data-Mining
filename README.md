@@ -20,35 +20,37 @@ Allen Brain Cell (ABC) Atlas. That pipeline is still here, described
 
 ## Quickstart
 
+Five packages, no conda needed. On Windows use `py -m venv .venv` and
+`.venv\Scripts\Activate.ps1` in place of the two middle lines.
+
 ```bash
 git clone https://github.com/jackgwallaceIII/SEA-AD-Data-Mining.git
 cd SEA-AD-Data-Mining
-conda create -n seaad python=3.12
-conda activate seaad
-pip install -r requirements-lock.txt
-python -m unittest discover -s tests -t tests
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 python scripts/index.py start
 ```
 
-**Already have an environment called `seaad`?** `conda create` will say
-so and ask *"Remove existing environment?"*. Answer **n**: replacing it
-deletes everything installed in it. Skip `conda create` and run only:
+`requirements.txt` is everything the data tool imports, and a test keeps
+it that way. `start` checks your setup, shows what is already here, and
+walks through the workflow with commands you can copy. **Run `start`
+first**; everything below is also printed there.
 
-```bash
-conda activate seaad
-pip install -r requirements-lock.txt
-```
+**Want the RNA-seq pipeline too?** Install `requirements-lock.txt`
+instead — 44 pinned packages, and it needs `git` on your PATH, because
+pip builds `abc_atlas_access` from GitHub.
 
-The tests need no data or network and take about 8 seconds; in a fresh
-clone 19 skip, because they check RNA-seq pipeline files you have not
-made or fetched yet. `start` checks your setup, shows what is already
-here, and walks through the workflow with commands you can copy. **Run
-`start` first**; everything below is also printed there.
+Prefer conda, hit an install problem, or on Windows?
+**[docs/install.md](docs/install.md)** has all three platforms, conda and
+non-conda, and what to do when a step fails.
 
 Two things that trip people up:
 
-- Each new terminal starts in conda `base`, where the packages are not
-  installed. Run `conda activate seaad` before any command.
+- The environment is per-terminal. Run `source .venv/bin/activate` (or
+  `conda activate seaad`) before any command in a new window. With conda,
+  a terminal starts in `base`, where the packages are not installed;
+  `start` detects that and says so.
 - Run commands from inside the `SEA-AD-Data-Mining` folder. Elsewhere,
   the tests stop with *"Start directory is not importable: 'tests'"*.
 

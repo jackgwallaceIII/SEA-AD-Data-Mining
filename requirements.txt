@@ -1,0 +1,31 @@
+# The SEA-AD data tool (scripts/index.py): find, preview, download and
+# describe data from the open S3 buckets and the SEA-AD website.
+#
+# These five packages are everything it imports. Install them and every
+# index.py command works: start, show, search, get, peek, inspect, report,
+# sources, issues, refresh, reclassify, review.
+#
+#     pip install -r requirements.txt
+#
+# The RNA-seq QC and annotation pipeline (scripts/step*.py) needs more,
+# including abc_atlas_access, which pip installs from GitHub and which
+# therefore needs git on your PATH. If you want the pipeline, or if you
+# want to run the whole test suite, use the full pinned set instead:
+#
+#     pip install -r requirements-lock.txt
+#
+# Versions match requirements-lock.txt exactly. A test keeps the two in
+# step, so neither can drift without the suite saying so.
+
+boto3==1.43.123
+botocore==1.43.123
+h5py==3.16.0
+numpy==2.5.4
+pandas==3.1.0
+
+# Optional, and not needed for any index.py command. `index.py start`
+# lists them as optional and says what each one adds:
+#   anndata, scipy   writing and reading the test suite's small h5ad files
+#   pillow           one image test
+#   pyarrow          Parquet row counts (left out on purpose; adding it is
+#                    the maintainer's decision)

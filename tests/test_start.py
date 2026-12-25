@@ -74,11 +74,21 @@ class TestSetup(StartCase):
         self.assertTrue(create)
         self.assertFalse(any("-y" in ln.split() for ln in create))
 
-    def test_readme_quickstart_never_replaces_an_environment_without_asking(self):
-        readme = (pathlib.Path(start.__file__).resolve().parent.parent / "README.md").read_text()
-        create = [ln for ln in readme.splitlines() if ln.strip().startswith("conda create")]
-        self.assertTrue(create)
-        self.assertFalse(any("-y" in ln.split() for ln in create))
+    def test_docs_never_replace_an_environment_without_asking(self):
+        # Wherever we tell someone to run 'conda create', it must not carry
+        # -y: that silently replaces an existing environment, which happened
+        # for real. Every .md in the repo is checked, not just the README,
+        # because the conda instructions moved to docs/install.md and the
+        # rule has to follow them wherever they go next.
+        root = pathlib.Path(start.__file__).resolve().parent.parent
+        docs = sorted(list(root.glob("*.md")) + list(root.glob("docs/*.md")))
+        create = [(p.name, ln) for p in docs for ln in p.read_text().splitlines()
+                  if ln.strip().startswith("conda create")]
+        self.assertTrue(create, "no document tells a conda user how to make the "
+                                "environment; one of them should")
+        bad = [f"{name}: {ln.strip()}" for name, ln in create if "-y" in ln.split()]
+        self.assertEqual(bad, [], "conda create with -y replaces an existing "
+                                  "environment without asking: " + "; ".join(bad))
 
     def test_conda_base_is_called_out(self):
         _, text = self.run_start(env_check=env(missing={"h5py"}, conda="base"))
