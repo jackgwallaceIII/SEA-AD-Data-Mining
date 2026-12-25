@@ -341,11 +341,23 @@ every step.
 python -m unittest discover -s tests -t tests
 ```
 
-There are about 400 tests, taking about 8 seconds, using stdlib
-`unittest`. They use synthetic files and in-memory stand-ins for S3 and
-the web, so they need no data or network. Tests that need the RNA-seq
-pipeline's outputs (`results/*.csv`) or the cached ABC manifest
-(`abc_cache/`) skip when those are absent: in a fresh clone, expect
-`OK (skipped=19)`. The tests include
-privacy checks that plant fake donor IDs, barcodes, free text and run
-identifiers and assert they never appear in any report.
+426 tests on stdlib `unittest`, about a second. They use synthetic files
+and in-memory stand-ins for S3 and the web, so they need no data and no
+network.
+
+Tests skip rather than fail when what they need is absent — the RNA-seq
+pipeline's outputs (`results/*.csv`), the cached ABC manifest
+(`abc_cache/`), or a package your install does not have. In a fresh
+clone expect:
+
+| install | result |
+|---|---|
+| full (`requirements-lock.txt`) | `Ran 426 tests` … `OK (skipped=19)` |
+| minimal (`requirements.txt`) | `Ran 361 tests` … `OK (skipped=23)` |
+
+Skips are normal. **An `ERROR` is not** — that means something is wrong,
+not that a package is missing.
+
+The tests include privacy checks that plant fake donor IDs, barcodes,
+free text and run identifiers and assert they never appear in any
+report.

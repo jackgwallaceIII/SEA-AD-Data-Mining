@@ -21,8 +21,14 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 
-import step0b_fetch as fetch  # noqa: E402
-from test_seaad import fake_manifest  # noqa: E402
+try:
+    import step0b_fetch as fetch  # noqa: E402
+    from test_seaad import fake_manifest  # noqa: E402
+except ImportError as exc:  # pragma: no cover - depends on which install you chose
+    # step0b_fetch.py imports abc_atlas_access; see test_seaad.py.
+    raise unittest.SkipTest(
+        f"the RNA-seq pipeline's packages are not installed ({exc}); "
+        "pip install -r requirements-lock.txt") from exc
 
 
 def args(**kw):

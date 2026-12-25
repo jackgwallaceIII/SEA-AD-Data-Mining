@@ -107,12 +107,18 @@ The tests need no data and no network. **Run them from inside the
 `SEA-AD-Data-Mining` folder** — elsewhere they stop with *"Start
 directory is not importable: 'tests'"*.
 
-On the **full** install, expect `OK (skipped=19)`: those 19 check RNA-seq
-pipeline outputs you have not made yet. On the **minimal** install more
-tests skip, because they need `anndata`, `scipy`, `PIL` or
-`abc_atlas_access`. Skips are expected and fine. **Errors are not** — if
-you see `ERROR` rather than `skipped`, something is wrong; say so rather
-than working around it.
+What to expect in a fresh clone:
+
+| install | result |
+|---|---|
+| full (`requirements-lock.txt`) | `Ran 426 tests` … `OK (skipped=19)` |
+| minimal (`requirements.txt`) | `Ran 361 tests` … `OK (skipped=23)` |
+
+The minimal install runs fewer because whole modules that need
+`abc_atlas_access` are skipped in one go, and a few others need
+`anndata`, `scipy` or `PIL`. Skips are expected and fine. **An `ERROR` is
+not** — that means something is wrong, not that a package is missing, so
+report it rather than working around it.
 
 ## When something fails
 

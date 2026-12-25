@@ -18,6 +18,7 @@ non-image files.
 
 import csv
 import gzip
+import importlib.util
 import io
 import json
 import pathlib
@@ -215,6 +216,7 @@ class TestOmeBigTiff(ImageCase):
         self.assertEqual(r["image"]["ome"]["series"][0]["pixel_size"]["X"], "0.325 µm")
 
 
+@unittest.skipUnless(importlib.util.find_spec("PIL"), "Pillow not installed")
 class TestOtherWriters(ImageCase):
 
     def test_pillow_tiff_free_text_not_shown(self):

@@ -22,7 +22,15 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 
-import seaad  # noqa: E402
+try:
+    import seaad  # noqa: E402
+except ImportError as exc:  # pragma: no cover - depends on which install you chose
+    # seaad.py imports abc_atlas_access, which only the full install
+    # (requirements-lock.txt) provides. Skip the module rather than error:
+    # an error here reads as a broken install, and it is not one.
+    raise unittest.SkipTest(
+        f"the RNA-seq pipeline's packages are not installed ({exc}); "
+        "pip install -r requirements-lock.txt") from exc
 
 
 def fake_manifest(regions=("MTG-10X", "HIP-10X", "LEC-10X"), version="20260630"):
