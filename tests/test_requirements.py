@@ -10,6 +10,9 @@ Why these tests: requirements.txt promises that five packages are enough
 to run every `index.py` command. That promise is only true until someone
 adds an import. Two ways it can rot, both silent:
 
+  - a pin is raised to a release that needs a newer Python than
+    start.py's MIN_PYTHON, so `start` cheerfully approves an interpreter
+    on which `pip install` cannot succeed;
   - a new third-party import lands in an S3-tool module, and anyone who
     installed the minimal set gets ModuleNotFoundError on a command that
     used to work;
@@ -23,6 +26,7 @@ thing that notices.
 """
 
 import ast
+import importlib.metadata
 import pathlib
 import re
 import sys
@@ -71,6 +75,72 @@ def third_party_imports(modules):
                 if top not in sys.stdlib_module_names and top not in local:
                     found.setdefault(top, []).append(m)
     return found
+
+
+def required_python(dist):
+    """The (major, minor) floor a package declares, or None.
+
+    Reads the installed package's own metadata; no network. Only '>=' and
+    '>' clauses raise a floor -- an upper bound such as '<4' says nothing
+    about how new an interpreter has to be.
+    """
+    try:
+        spec = importlib.metadata.metadata(dist)["Requires-Python"]
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    if not spec:
+        return None
+    best = None
+    for clause in spec.split(","):
+        m = re.match(r"\s*(>=|>)\s*(\d+)\.(\d+)", clause)
+        if m:
+            v = (int(m.group(2)), int(m.group(3)))
+            best = v if best is None else max(best, v)
+    return best
+
+
+class TestPythonFloorMatchesThePins(unittest.TestCase):
+
+    def test_min_python_is_at_least_what_the_pinned_packages_need(self):
+        """start.py must not approve a Python the pins cannot install on.
+
+        A venv is built from whatever `python3` is on the machine. If that
+        is older than a pin needs, `pip install` fails on the package, not
+        on Python, and the message never says which interpreter to get.
+        `start` should have said so first.
+        """
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import start
+
+        floors = {}
+        for dist in requirement_versions(ROOT / "requirements.txt"):
+            got = required_python(dist)
+            if got is not None:
+                floors[dist] = got
+        if not floors:
+            self.skipTest("none of the pinned packages is installed here")
+        need = max(floors.values())
+        worst = sorted(d for d, v in floors.items() if v == need)
+        self.assertGreaterEqual(
+            start.MIN_PYTHON, need,
+            f"start.MIN_PYTHON is {start.MIN_PYTHON[0]}.{start.MIN_PYTHON[1]}, but "
+            f"{', '.join(worst)} needs {need[0]}.{need[1]}. Raise MIN_PYTHON in "
+            "scripts/start.py and say so in README.md and docs/install.md.")
+
+    def test_the_documented_floor_is_the_one_the_code_enforces(self):
+        """README and docs/install.md must quote start.MIN_PYTHON."""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import start
+
+        want = f"{start.MIN_PYTHON[0]}.{start.MIN_PYTHON[1]}"
+        for name in ("README.md", "docs/install.md"):
+            # assertIn would dump the whole document into the failure.
+            said = f"Python {want}" in (ROOT / name).read_text()
+            self.assertTrue(
+                said,
+                f"{name} does not state 'Python {want}', the floor start.py "
+                "enforces. A reader who installs an older one gets a pip "
+                "error that never mentions Python.")
 
 
 class TestMinimalSetCoversTheTool(unittest.TestCase):

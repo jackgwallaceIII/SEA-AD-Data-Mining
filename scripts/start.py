@@ -52,7 +52,15 @@ OPTIONAL = (("anndata", "writing the test suite's small h5ad files"),
             ("PIL", "one image test (Pillow)"),
             ("pyarrow", "Parquet row counts — not installed by design; adding it is "
                         "the maintainer's decision"))
-MIN_PYTHON = (3, 10)
+# The floor the pinned packages impose, not a guess: numpy==2.5.4 declares
+# Requires-Python >=3.12 and pandas==3.1.0 declares >=3.11, so the whole
+# pinned set needs 3.12. A venv is built from whatever `python3` happens to
+# be, which can be older than that, and then `pip install` fails on numpy
+# with a resolver message that does not mention Python at all. Saying it
+# here, before anything is installed, is cheaper than decoding that.
+# tests/test_requirements.py re-derives this from the installed packages'
+# own metadata and fails if this constant falls behind the pins.
+MIN_PYTHON = (3, 12)
 
 
 def environment(find_spec=importlib.util.find_spec, version=sys.version_info, env=None):

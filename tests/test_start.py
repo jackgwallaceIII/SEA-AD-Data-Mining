@@ -95,9 +95,12 @@ class TestSetup(StartCase):
         self.assertIn("You are in conda 'base'", text)
 
     def test_old_python(self):
-        code, text = self.run_start(env_check=env(version=(3, 8, 0)))
+        # Read the floor from start.MIN_PYTHON rather than repeating it, so
+        # raising the floor for a new pin cannot leave this test behind.
+        too_old = (start.MIN_PYTHON[0], start.MIN_PYTHON[1] - 1, 0)
+        code, text = self.run_start(env_check=env(version=too_old))
         self.assertEqual(code, 3)
-        self.assertIn("needs 3.10 or newer", text)
+        self.assertIn(f"needs {start.MIN_PYTHON[0]}.{start.MIN_PYTHON[1]} or newer", text)
 
     def test_optional_package_does_not_fail(self):
         code, text = self.run_start(env_check=env(missing={"pyarrow"}))

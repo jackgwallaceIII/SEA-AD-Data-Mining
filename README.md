@@ -20,8 +20,20 @@ Allen Brain Cell (ABC) Atlas. That pipeline is still here, described
 
 ## Quickstart
 
-Five packages, no conda needed. On Windows use `py -m venv .venv` and
-`.venv\Scripts\Activate.ps1` in place of the two middle lines.
+**You need Python 3.12 or newer.** Check before you start:
+
+```bash
+python3 --version
+```
+
+If that prints 3.11 or lower, install a newer Python first — the pinned
+`numpy` will not build on it, and pip's error will not mention Python at
+all. [docs/install.md](docs/install.md) says where to get one on each
+platform. A `venv` is built from whatever `python3` you point at, so
+upgrading the system Python is not always necessary.
+
+Then — five packages, no conda needed. On Windows use `py -m venv .venv`
+and `.venv\Scripts\Activate.ps1` in place of the two middle lines.
 
 ```bash
 git clone https://github.com/jackgwallaceIII/SEA-AD-Data-Mining.git
@@ -341,7 +353,7 @@ every step.
 python -m unittest discover -s tests -t tests
 ```
 
-426 tests on stdlib `unittest`, about a second. They use synthetic files
+428 tests on stdlib `unittest`, about a second. They use synthetic files
 and in-memory stand-ins for S3 and the web, so they need no data and no
 network.
 
@@ -352,8 +364,8 @@ clone expect:
 
 | install | result |
 |---|---|
-| full (`requirements-lock.txt`) | `Ran 426 tests` … `OK (skipped=19)` |
-| minimal (`requirements.txt`) | `Ran 361 tests` … `OK (skipped=23)` |
+| full (`requirements-lock.txt`) | `Ran 428 tests` … `OK (skipped=19)` |
+| minimal (`requirements.txt`) | `Ran 363 tests` … `OK (skipped=23)` |
 
 Skips are normal. **An `ERROR` is not** — that means something is wrong,
 not that a package is missing.

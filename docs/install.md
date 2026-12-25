@@ -1,5 +1,52 @@
 # Installing
 
+## First: Python 3.12 or newer
+
+Both installs need it. Check what you have:
+
+```bash
+python3 --version      # macOS, Linux
+py --version           # Windows
+```
+
+**3.12 or higher — you are fine.** Skip to the install below.
+
+**3.11 or lower — stop here and get a newer Python first.** The pinned
+`numpy==2.5.4` declares `Requires-Python >=3.12`, so `pip install` will
+fail on it. What makes this worth a warning of its own is that the error
+talks about package versions and never mentions Python, so it is easy to
+spend half an hour on the wrong problem.
+
+`python scripts/index.py start` checks the version first and says so in
+one line, which is why it is the command to run before anything else.
+
+### Getting a newer Python
+
+You do **not** usually need to replace the system Python — a virtual
+environment is built from whichever interpreter you point at, so having
+a newer one available anywhere is enough.
+
+- **macOS** — `brew install python@3.13`, or the installer from
+  [python.org](https://www.python.org/downloads/). Then build the
+  environment with that interpreter by name:
+  `python3.13 -m venv .venv`.
+- **Windows** — the installer from
+  [python.org](https://www.python.org/downloads/), or
+  `winget install Python.Python.3.13`. Then `py -3.13 -m venv .venv`.
+- **Linux** — your package manager (`apt install python3.13`,
+  `dnf install python3.13`), or [uv](https://docs.astral.sh/uv/)
+  (`uv python install 3.13`). Then `python3.13 -m venv .venv`.
+- **On a cluster, or anywhere you cannot install software** — a module
+  system usually has one: `module avail python`, then
+  `module load python/3.13` or similar. Otherwise conda can supply the
+  interpreter itself (see below), which is the one case where conda
+  genuinely earns its place here.
+
+Whichever you use, `python --version` inside the activated environment
+should print 3.12 or newer before you install anything.
+
+---
+
 There are two installs. Most people want the first one.
 
 | | What it gives you | Packages | Needs `git`? |
@@ -71,6 +118,10 @@ conda activate seaad
 pip install -r requirements.txt      # or requirements-lock.txt
 ```
 
+The `python=3.12` is the floor, not a preference; a newer one is fine.
+This is also the easiest way to get a suitable interpreter on a machine
+where you cannot install system packages.
+
 **If you already have an environment called `seaad`,** `conda create`
 will ask *"Remove existing environment?"*. Answer **n** — replacing it
 deletes everything in it. Skip `conda create` and run only the last two
@@ -111,8 +162,8 @@ What to expect in a fresh clone:
 
 | install | result |
 |---|---|
-| full (`requirements-lock.txt`) | `Ran 426 tests` … `OK (skipped=19)` |
-| minimal (`requirements.txt`) | `Ran 361 tests` … `OK (skipped=23)` |
+| full (`requirements-lock.txt`) | `Ran 428 tests` … `OK (skipped=19)` |
+| minimal (`requirements.txt`) | `Ran 363 tests` … `OK (skipped=23)` |
 
 The minimal install runs fewer because whole modules that need
 `abc_atlas_access` are skipped in one go, and a few others need
@@ -133,6 +184,11 @@ full install. Check `git --version` works. If your network blocks
 `github.com`, install the minimal set instead: everything except the
 RNA-seq pipeline will work.
 
+**`pip install` fails on `numpy`, or mentions version conflicts it
+cannot solve** — check `python --version` inside the activated
+environment. Below 3.12, that is the cause, whatever the message says.
+See the top of this page.
+
 **`python: command not found`** — try `python3` (macOS, Linux) or `py`
 (Windows).
 
@@ -143,11 +199,13 @@ RNA-seq pipeline will work.
 
 Stated plainly, because "should work" and "was run" are different things:
 
-- **Tested:** Linux, Python 3.13, `venv` + `pip`, minimal install — the
-  five packages, then `index.py start`, `show LEC` and a `get --dry-run`,
-  all working.
-- **Tested:** Linux, Python 3.13, `venv` + `pip`, full install — the whole
-  test suite, `OK (skipped=19)`.
+- **Tested:** Linux, Python 3.13.18, `venv` + `pip`, minimal install —
+  the five packages, then `index.py start`, `show LEC` and a
+  `get --dry-run`, all working.
+- **Tested:** Linux, Python 3.13.18, `venv` + `pip`, full install — the
+  whole test suite, `OK (skipped=19)`.
+- **Not tested:** Python 3.12 itself. The 3.12 floor comes from the
+  packages' own declared `Requires-Python`, not from a run on 3.12.
 - **Not tested, reasoned about only:** macOS, Windows, and any conda
   install. The tool itself contains no platform-specific code — free
   space is checked through `shutil.disk_usage`, which works everywhere,
