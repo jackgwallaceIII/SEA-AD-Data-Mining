@@ -82,6 +82,47 @@ class TestSelection(PlanCase):
         p, _ = self.preview("MTG", product="metadata")
         self.assertEqual({u["product"] for u in p["units"]}, {"cell metadata table"})
 
+    def test_limit_cuts_the_selection(self):
+        """--limit N must plan N units, not be accepted and ignored.
+
+        It was ignored: `get MTG --limit 1` planned every MTG unit. Someone
+        who believed they had asked for one file could answer y to all of
+        them.
+        """
+        full, _ = self.preview("MTG")
+        self.assertGreater(len(full["units"]), 1, "need >1 unit for this to mean anything")
+        one, _ = self.preview("MTG", limit=1)
+        self.assertEqual(len(one["units"]), 1)
+        self.assertLess(one["need"], full["need"])
+
+    def test_limit_says_what_it_dropped(self):
+        full, _ = self.preview("MTG")
+        self.preview("MTG", limit=1)
+        self.assertIn(f"{len(full['units']) - 1} units beyond --limit 1", self.text())
+
+    def test_limit_is_repeatable_and_takes_the_first_in_plan_order(self):
+        """The same command must give the same units every time."""
+        full, _ = self.preview("MTG")
+        order = [(u["bucket"], u["unit"]) for u in full["units"]]
+        self.assertEqual(order, sorted(order), "build() prints in (bucket, unit) order")
+        a, _ = self.preview("MTG", limit=2)
+        b, _ = self.preview("MTG", limit=2)
+        self.assertEqual([u["unit"] for u in a["units"]], [u["unit"] for u in b["units"]])
+        self.assertEqual([u["unit"] for u in a["units"]],
+                         [u["unit"] for u in full["units"]][:2])
+
+    def test_limit_zero_and_negative_mean_no_limit(self):
+        full, _ = self.preview("MTG")
+        for n in (0, -1):
+            p, _ = self.preview("MTG", limit=n)
+            self.assertEqual(len(p["units"]), len(full["units"]), f"--limit {n}")
+
+    def test_limit_above_the_count_changes_nothing(self):
+        full, _ = self.preview("MTG")
+        p, _ = self.preview("MTG", limit=len(full["units"]) + 10)
+        self.assertEqual(len(p["units"]), len(full["units"]))
+        self.assertNotIn("beyond --limit", self.text())
+
 
 class TestDestinationAndState(PlanCase):
 

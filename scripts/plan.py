@@ -19,23 +19,31 @@ Decisions made here, and why:
    given, because those are large and are not "MTG data" in the narrow
    sense; the plan says how many were left out.
 
-2. A BROAD SELECTION IS REFUSED.
+2. --limit CUTS THE SELECTION, AND SAYS SO.
+   `get --limit 3` plans three units, not all of them. The cut is made
+   in the order the plan prints, (bucket, unit), so the command is
+   repeatable, and the units dropped are counted in 'left out' rather
+   than vanishing. A flag that is accepted and ignored is worse than one
+   that does not exist: someone who believes they limited the selection
+   can answer y to far more than they meant.
+
+3. A BROAD SELECTION IS REFUSED.
    With no region and no --match, the selection would be the whole
    9 TB catalog. That is refused outright, like `step0b_fetch.py get
    <directory>` with no narrowing.
 
-3. EVERY UNIT IS SHOWN WITH ITS SIZE, ITS DESTINATION AND ITS STATE.
+4. EVERY UNIT IS SHOWN WITH ITS SIZE, ITS DESTINATION AND ITS STATE.
    Destination is data_cache/<bucket>/<key>: the bucket's own layout,
    so a file's local path tells you exactly where it came from. State
    is 'missing', 'partial' (on disk but the wrong size — a truncated
    download), or 'present' (right size). Present units are excluded
    from the transfer total.
 
-4. --max-gb IS CHECKED HERE, BEFORE A DOWNLOAD COULD EVER START.
+5. --max-gb IS CHECKED HERE, BEFORE A DOWNLOAD COULD EVER START.
    Default 50 GB, the same as step0b_fetch.py. Over the cap, the plan
    is printed and then refused, with the exact --max-gb needed.
 
-5. WARNINGS ARE ABOUT INTERPRETATION, NOT JUST SIZE.
+6. WARNINGS ARE ABOUT INTERPRETATION, NOT JUST SIZE.
    The plan flags: collapsed units with very many objects (slow, and
    rarely what you want: the plots folder is 1.1 million images);
    duplicates, in two strengths (see duplicate_groups): byte-identical
@@ -46,12 +54,12 @@ Decisions made here, and why:
    incomplete ('?'); and pickle files, which can run code when opened
    and which the inspect step will never open.
 
-6. THE CATALOG'S AGE IS PRINTED.
+7. THE CATALOG'S AGE IS PRINTED.
    Sizes come from the last refresh, not from S3 right now. The plan
    says when that was. The download step (step 8) re-checks every file
    against S3 immediately before transferring it.
 
-7. KNOWN UPSTREAM ISSUES ARE SHOWN, NOT ENFORCED.
+8. KNOWN UPSTREAM ISSUES ARE SHOWN, NOT ENFORCED.
    Any row of catalog/known_issues.csv that applies to a selected unit is
    printed with its severity. Even a 'problem' does not block the
    download: you may want the broken file precisely to look at it. The
@@ -92,8 +100,14 @@ def local_state(row, data_dir=DATA_DIR):
 
 def select(region=None, match=None, modality=None, product=None, bucket=None,
            include_deprecated=False, include_shared=False,
-           catalog_dir=index.CATALOG_DIR, vocab=None):
-    """Units to plan, plus what was left out and why."""
+           catalog_dir=index.CATALOG_DIR, vocab=None, limit=0):
+    """Units to plan, plus what was left out and why.
+
+    limit: at most this many units, 0 (the default) for all of them. The
+    cut is made in the order the plan prints, (bucket, unit), so the same
+    command always gives the same units, and what it dropped is counted in
+    left_out rather than disappearing.
+    """
     if region is None and match is None:
         raise SystemExit(
             "\nRefusing to plan a download of the whole catalog (~9 TB).\n"
@@ -122,6 +136,10 @@ def select(region=None, match=None, modality=None, product=None, bucket=None,
         hidden = [r for r in hidden if fnmatch.fnmatch(r["unit"].lower(), pat)]
     if hidden:
         left_out["deprecated (--deprecated)"] = len(hidden)
+    if limit and limit > 0 and len(rows) > limit:
+        rows = sorted(rows, key=lambda r: (r["bucket"], r["unit"]))
+        left_out[f"beyond --limit {limit}"] = len(rows) - limit
+        rows = rows[:limit]
     return rows, left_out
 
 
@@ -261,12 +279,13 @@ def render(plan, left_out, warns, dates, max_gb, data_dir=DATA_DIR, out=print):
 
 def preview(region=None, match=None, modality=None, product=None, bucket=None,
             include_deprecated=False, include_shared=False, max_gb=50.0,
-            catalog_dir=None, data_dir=None, out=print):
+            catalog_dir=None, data_dir=None, out=print, limit=0):
     # Resolved at call time, so tests can point both at temporary folders.
     catalog_dir = catalog_dir or index.CATALOG_DIR
     data_dir = data_dir or DATA_DIR
     rows, left_out = select(region, match, modality, product, bucket,
-                            include_deprecated, include_shared, catalog_dir)
+                            include_deprecated, include_shared, catalog_dir,
+                            limit=limit)
     plan = build(rows, max_gb, data_dir)
     known = issues_mod.matching(issues_mod.load(pathlib.Path(catalog_dir) / "known_issues.csv"),
                                 rows)

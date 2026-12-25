@@ -514,7 +514,8 @@ def cmd_get(args):
     p, code = plan.preview(args.region, match=args.match, modality=args.modality,
                            product=args.product, bucket=args.bucket,
                            include_deprecated=args.deprecated,
-                           include_shared=args.include_shared, max_gb=args.max_gb)
+                           include_shared=args.include_shared, max_gb=args.max_gb,
+                           limit=args.limit)
     if code:
         return code
     if args.dry_run:
@@ -585,7 +586,7 @@ def cmd_inspect(args):
     return 0
 
 
-def _filter_flags(p, limit):
+def _filter_flags(p, limit, limit_help=None):
     p.add_argument("--modality", metavar="TEXT",
                    help="keep data types containing TEXT (e.g. rna, atac, spatial, merfish)")
     p.add_argument("--product", metavar="TEXT",
@@ -595,7 +596,7 @@ def _filter_flags(p, limit):
     p.add_argument("--deprecated", action="store_true",
                    help="include superseded previous_objects/ data")
     p.add_argument("--limit", type=int, default=limit, metavar="N",
-                   help=f"rows to list (default {limit})")
+                   help=limit_help or f"rows to list (default {limit})")
 
 
 def build_parser():
@@ -639,7 +640,8 @@ def build_parser():
     p = sub.add_parser("get", help="download plan for a selection (preview; see plan.py)")
     p.add_argument("region", nargs="?", help="region code or name (MTG, PFC ...)")
     p.add_argument("--match", metavar="GLOB", help="unit path glob, or a bare word")
-    _filter_flags(p, 0)
+    _filter_flags(p, 0, limit_help="plan at most N units, in the order shown "
+                                   "(default 0 = no limit)")
     p.add_argument("--include-shared", action="store_true",
                    help="also include units shared with other regions")
     p.add_argument("--max-gb", type=float, default=50.0, metavar="N",
